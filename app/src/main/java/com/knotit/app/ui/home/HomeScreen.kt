@@ -37,9 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,8 +50,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.knotit.app.core.canvas.WeekRopeCanvas
@@ -64,7 +67,6 @@ import com.knotit.app.ui.components.SoftPaperCard
 import com.knotit.app.ui.components.UndoKnotToast
 import com.knotit.app.ui.sheets.EventEditorSheet
 import com.knotit.app.ui.sheets.LogDetailSheet
-import com.knotit.app.ui.sheets.SoftChip
 import java.time.LocalTime
 
 private data class EditorRequest(val eventId: String?, val parentId: String?)
@@ -117,7 +119,7 @@ fun HomeScreen(
                     card = card,
                     state = state,
                     expanded = isExpanded,
-                    onToggle = { if (card.children.isNotEmpty()) expanded[card.event.id] = !isExpanded },
+                    onToggle = { expanded[card.event.id] = !isExpanded },
                     onTie = viewModel::tie,
                     onEdit = { editor = EditorRequest(it.id, null) },
                     onAddChild = { editor = EditorRequest(null, card.event.id) },
@@ -132,16 +134,22 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "+ 新增结绳事件",
-                            style = typography.body,
-                            color = colors.textSecondary,
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(colors.textPrimary.copy(alpha = 0.05f))
                                 .clickable { editor = EditorRequest(null, null) }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
-                        )
+                                .padding(horizontal = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "+ 新增结绳事件",
+                                style = typography.body.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -248,16 +256,18 @@ private fun PromptPage(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 prompt.childOptions.forEach { child ->
-                    SoftChip(
+                    HomePill(
                         text = child.name,
-                        selected = false,
                         accent = KnotPalette.colorFor(child.colorKey, colors.isDark),
+                        height = 32.dp,
                         onClick = { onResolve(prompt.logId, child.id) },
                     )
                 }
-                SoftChip(
+                HomePill(
                     text = "仅记为${prompt.parentEvent.name}",
-                    selected = false,
+                    accent = colors.textPrimary,
+                    height = 32.dp,
+                    showDot = false,
                     onClick = { onResolve(prompt.logId, prompt.parentEvent.id) },
                 )
             }
@@ -276,16 +286,71 @@ private fun PromptPage(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun TieButton(label: String, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TieButton(
+    label: String,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 34.dp,
+) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
             .background(accent.copy(alpha = 0.18f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = KnotTheme.typography.bodySmall, color = KnotTheme.colors.textPrimary)
+        Text(
+            text = label,
+            style = KnotTheme.typography.bodySmall.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = KnotTheme.colors.textPrimary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HomePill(
+    text: String,
+    accent: Color,
+    height: Dp,
+    onClick: () -> Unit,
+    showDot: Boolean = true,
+) {
+    val colors = KnotTheme.colors
+    Row(
+        modifier = Modifier
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(colors.textPrimary.copy(alpha = 0.05f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (showDot) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.85f))
+            )
+        }
+        Text(
+            text = text,
+            style = if (height >= 36.dp) {
+                KnotTheme.typography.sectionTitle.copy(fontSize = 13.5.sp)
+            } else {
+                KnotTheme.typography.bodySmall.copy(fontSize = 12.5.sp)
+            },
+            color = colors.textSecondary,
+            maxLines = 1,
+        )
     }
 }
 
@@ -306,7 +371,7 @@ private fun EventCard(
     val typography = KnotTheme.typography
     val accent = KnotPalette.colorFor(card.event.colorKey, colors.isDark)
     var menuOpen by remember { mutableStateOf(false) }
-    val slots = remember(card.weekRollup, state.weekStart, state.weekStartDay, colors.isDark) {
+    val slots = remember(card.weekRollup, state.weekStart, state.weekStartDay, colors.isDark, state.today) {
         KnotVisualMapper.weekSlots(state.weekStart, card.weekRollup, state.weekStartDay, colors.isDark, state.today)
     }
 
@@ -317,13 +382,46 @@ private fun EventCard(
                 .combinedClickable(onClick = onToggle, onLongClick = { menuOpen = true })
         ) {
             SoftPaperCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
                     Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(card.event.name, style = typography.cardTitle, color = colors.textPrimary, maxLines = 1)
-                        Text(card.status, style = typography.bodySmall, color = colors.textMuted, maxLines = 1)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = card.event.name,
+                                style = typography.cardTitle,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (card.children.isNotEmpty()) {
+                                Text(
+                                    text = if (expanded) "${card.children.size}项 ▴" else "${card.children.size}项 ▾",
+                                    style = typography.caption,
+                                    color = colors.textMuted,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        Text(
+                            text = card.status,
+                            style = typography.bodySmall,
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    Spacer(Modifier.width(10.dp))
                     TieButton("系结", accent, onClick = { onTie(card.event) })
                 }
                 Spacer(Modifier.height(12.dp))
@@ -342,33 +440,68 @@ private fun EventCard(
                             .background(colors.textPrimary.copy(alpha = 0.04f))
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
-                        card.children.forEach { child ->
+                        card.children.forEachIndexed { idx, child ->
                             val childAccent = KnotPalette.colorFor(child.event.colorKey, colors.isDark)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
                                     .combinedClickable(onClick = {}, onLongClick = { onEdit(child.event) })
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.size(9.dp).clip(CircleShape).background(childAccent))
                                 Spacer(Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(child.event.name, style = typography.body, color = colors.textPrimary, maxLines = 1)
-                                    Text(child.status, style = typography.caption, color = colors.textMuted, maxLines = 1)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                                ) {
+                                    Text(
+                                        text = child.event.name,
+                                        style = typography.body,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = child.status,
+                                        style = typography.caption,
+                                        color = colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                TieButton("系结", childAccent, onClick = { onTie(child.event) })
+                                Spacer(Modifier.width(10.dp))
+                                TieButton("系结", childAccent, onClick = { onTie(child.event) }, height = 30.dp)
+                            }
+                            if (idx < card.children.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = colors.cardHairline,
+                                )
                             }
                         }
-                        Text(
-                            text = "+ 添加二级事件",
-                            style = typography.caption,
-                            color = colors.textMuted,
+                        if (card.children.isNotEmpty()) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = colors.cardHairline,
+                            )
+                        }
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onAddChild)
-                                .padding(vertical = 8.dp),
-                        )
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onAddChild),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "+ 添加二级细项",
+                                style = typography.bodySmall.copy(fontSize = 12.5.sp),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -376,7 +509,7 @@ private fun EventCard(
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("编辑") }, onClick = { menuOpen = false; onEdit(card.event) })
-            DropdownMenuItem(text = { Text("添加二级事件") }, onClick = { menuOpen = false; onAddChild() })
+            DropdownMenuItem(text = { Text("添加二级细项") }, onClick = { menuOpen = false; onAddChild() })
             DropdownMenuItem(text = { Text("上移") }, onClick = { menuOpen = false; onMove(card.event, -1) })
             DropdownMenuItem(text = { Text("下移") }, onClick = { menuOpen = false; onMove(card.event, 1) })
         }
@@ -403,20 +536,26 @@ private fun EmptyState(onTemplate: (StarterTemplate) -> Unit, onNew: () -> Unit)
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SoftChip("健身", false, { onTemplate(StarterTemplate.FITNESS) })
-            SoftChip("生病/过敏", false, { onTemplate(StarterTemplate.SICK) })
-            SoftChip("生活/换猫砂", false, { onTemplate(StarterTemplate.LIFE) })
-            SoftChip("伴侣/纪念日", false, { onTemplate(StarterTemplate.PARTNER) })
+            HomePill("健身", KnotPalette.colorFor("01", colors.isDark), 36.dp, { onTemplate(StarterTemplate.FITNESS) })
+            HomePill("生病/过敏", KnotPalette.colorFor("04", colors.isDark), 36.dp, { onTemplate(StarterTemplate.SICK) })
+            HomePill("生活/换猫砂", KnotPalette.colorFor("02", colors.isDark), 36.dp, { onTemplate(StarterTemplate.LIFE) })
+            HomePill("伴侣/纪念日", KnotPalette.colorFor("05", colors.isDark), 36.dp, { onTemplate(StarterTemplate.PARTNER) })
         }
-        Text(
-            text = "+ 新增结绳事件",
-            style = typography.body,
-            color = colors.textSecondary,
+        Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
                 .background(colors.textPrimary.copy(alpha = 0.05f))
                 .clickable(onClick = onNew)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-        )
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "+ 新增结绳事件",
+                style = typography.body.copy(fontWeight = FontWeight.Medium),
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
     }
 }

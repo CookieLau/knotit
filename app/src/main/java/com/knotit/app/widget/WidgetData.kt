@@ -121,4 +121,76 @@ object WidgetData {
             monthKnotCount = monthCount,
         )
     }
+
+    /**
+     * Generates a rich, authentic demo snapshot used when a widget has not been bound to an event
+     * yet (or its bound event was deleted), so widgets never appear as blank boxes.
+     */
+    fun sampleSnapshot(isDark: Boolean): WidgetSnapshot {
+        val today = LocalDate.now()
+        val primaryColor = KnotPalette.colorIntFor("01", isDark) // 赭石
+        val secondaryColor = KnotPalette.colorIntFor("02", isDark) // 竹青
+        val labels = listOf("一", "二", "三", "四", "五", "六", "日")
+        val weekStart = today.with(DayOfWeek.MONDAY).let { if (it.isAfter(today)) it.minusWeeks(1) else it }
+        val sampleWeekDays = (0..6).map { offset ->
+            val d = weekStart.plusDays(offset.toLong())
+            val isToday = d == today
+            val tied = !d.isAfter(today) && (offset in listOf(0, 1, 3, 4, 5) || isToday)
+            WidgetDayKnot(
+                localDate = d.toString(),
+                dayOfMonth = d.dayOfMonth,
+                knotColorInts = when {
+                    !tied -> emptyList()
+                    offset == 4 -> listOf(primaryColor, secondaryColor)
+                    else -> listOf(primaryColor)
+                },
+                count = when {
+                    !tied -> 0
+                    offset == 4 -> 2
+                    else -> 1
+                },
+                hasPendingSubSelection = false,
+                isToday = isToday,
+            )
+        }
+
+        val firstOfMonth = today.withDayOfMonth(1)
+        val sampleMonthCells = (1..today.lengthOfMonth()).map { d ->
+            val date = firstOfMonth.plusDays((d - 1).toLong())
+            val idx = date.dayOfWeek.value - 1
+            val isToday = date == today
+            val tied = !date.isAfter(today) && (d % 2 == 1 || d % 5 == 0 || isToday)
+            val knot = if (tied || isToday) {
+                WidgetDayKnot(
+                    localDate = date.toString(),
+                    dayOfMonth = d,
+                    knotColorInts = if (tied) listOf(if (d % 5 == 0) secondaryColor else primaryColor) else emptyList(),
+                    count = if (tied) 1 else 0,
+                    isToday = isToday,
+                )
+            } else null
+            WidgetMonthCell(date.toString(), d, idx, knot)
+        }
+        val monthCount = sampleMonthCells.sumOf { it.knot?.count ?: 0 }.coerceAtLeast(6)
+
+        return WidgetSnapshot(
+            eventId = "",
+            name = "健身",
+            colorKey = "01",
+            isDark = isDark,
+            weekStartDay = WeekStartDay.MONDAY,
+            canTie = false,
+            daysCount = 6,
+            statusText = "示例 · 点击配置事件",
+            knotColorInt = primaryColor,
+            todayCount = 1,
+            todayPending = false,
+            todayColorInts = listOf(primaryColor),
+            weekDays = sampleWeekDays,
+            weekdayLabels = labels,
+            monthCells = sampleMonthCells,
+            monthNumber = today.monthValue,
+            monthKnotCount = monthCount,
+        )
+    }
 }

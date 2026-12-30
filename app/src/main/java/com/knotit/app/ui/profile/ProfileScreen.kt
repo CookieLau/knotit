@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -34,9 +35,13 @@ import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.knotit.app.BuildConfig
 import com.knotit.app.core.theme.KnotTheme
 import com.knotit.app.data.local.ThemeMode
 import com.knotit.app.data.local.WeekStartDay
@@ -48,7 +53,6 @@ import java.util.Date
 import java.util.Locale
 
 private const val GITHUB_URL = "https://github.com/CookieLau/knotit"
-private const val APP_VERSION = "1.0.0"
 
 private enum class InfoSheet(val title: String, val body: String) {
     PRIVACY(
@@ -78,10 +82,6 @@ private tailrec fun Context.findActivity(): android.app.Activity? = when (this) 
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-private fun webClientId(): String = runCatching {
-    com.knotit.app.BuildConfig::class.java.getField("GOOGLE_WEB_CLIENT_ID").get(null) as? String
-}.getOrNull().orEmpty()
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -117,9 +117,15 @@ fun ProfileScreen(
     }
 
     fun signIn() {
-        val clientId = webClientId()
+        if (busy) return
+        val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
         if (clientId.isBlank()) {
-            viewModel.reportSignInProblem("云端暂未连接（尚未配置 Google 登录），所有记录已安全保存在本机")
+            viewModel.reportSignInProblem("尚未配置 Google 登录凭据（请在 local.properties 中设置 GOOGLE_WEB_CLIENT_ID），所有记录已安全保存在本机")
+            return
+        }
+        val activity = context.findActivity()
+        if (activity == null) {
+            viewModel.reportSignInProblem("当前页面无法拉起 Google 登录，请稍后重试")
             return
         }
         scope.launch {
@@ -129,8 +135,7 @@ fun ProfileScreen(
                     .setServerClientId(clientId)
                     .build()
                 val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-                val result = CredentialManager.create(context)
-                    .getCredential(context.findActivity() ?: context, request)
+                val result = CredentialManager.create(activity).getCredential(activity, request)
                 val cred = result.credential
                 if (cred is CustomCredential &&
                     cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
@@ -138,9 +143,15 @@ fun ProfileScreen(
                     val google = GoogleIdTokenCredential.createFrom(cred.data)
                     viewModel.signInWithIdToken(google.idToken, null, google.displayName)
                 } else {
-                    viewModel.reportSignInProblem("暂时无法完成登录，本地功能不受影响")
+                    viewModel.reportSignInProblem("暂时无法识别登录凭据，本地功能不受影响")
                 }
-            } catch (e: Exception) {
+            } catch (_: GetCredentialCancellationException) {
+                viewModel.reportSignInProblem("已取消 Google 登录")
+            } catch (_: NoCredentialException) {
+                viewModel.reportSignInProblem("未检测到可用的 Google 账号，请先在系统设置中登录 Google 账号后重试")
+            } catch (_: GetCredentialException) {
+                viewModel.reportSignInProblem("暂时无法拉起 Google 登录，请检查网络与 Google Play 服务，本地功能不受影响")
+            } catch (_: Exception) {
                 viewModel.reportSignInProblem("登录未完成或网络不可用，本地功能不受影响")
             }
         }
@@ -292,7 +303,7 @@ fun ProfileScreen(
             SoftPaperCard(Modifier.fillMaxWidth()) {
                 Text("关于与合规", style = type.cardTitle, color = colors.textPrimary)
                 Spacer(Modifier.height(4.dp))
-                InfoRow("版本", APP_VERSION)
+                InfoRow("版本", BuildConfig.VERSION_NAME)
                 HairlineDivider()
                 ActionRow("GitHub 开源仓库") {
                     runCatching {
@@ -311,7 +322,7 @@ fun ProfileScreen(
     }
 
     if (editingNickname) {
-        var draft by remember { mutableStateOf(prefs.displayName) }
+        var draft by remember(prefs.displayName) { mutableStateOf(prefs.displayName) }
         KnotBottomSheet(onDismissRequest = { editingNickname = false }) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text("修改昵称", style = type.cardTitle, color = colors.textPrimary)
@@ -321,7 +332,7 @@ fun ProfileScreen(
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
-                PillButton("保存", primary = true) {
+                PillButton("保存", primary = true, modifier = Modifier.fillMaxWidth()) {
                     viewModel.setNickname(draft)
                     editingNickname = false
                 }
@@ -433,11 +444,19 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
-private fun PillButton(text: String, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit) {
+private fun PillButton(
+    text: String,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val c = KnotTheme.colors
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.clip(shape)
+        modifier
+            .alpha(if (enabled) 1f else 0.5f)
+            .clip(shape)
             .then(if (primary) Modifier.background(c.sealRed) else Modifier.border(1.dp, c.cardHairline, shape))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -453,18 +472,26 @@ private fun PillButton(text: String, enabled: Boolean = true, primary: Boolean =
 @Composable
 private fun <T> ChoiceRow(options: List<Pair<String, T>>, selected: T, onSelect: (T) -> Unit) {
     val c = KnotTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (label, value) ->
             val on = value == selected
             val shape = RoundedCornerShape(50)
             Box(
-                Modifier.clip(shape)
+                Modifier
+                    .weight(1f)
+                    .clip(shape)
                     .background(if (on) c.sealRed.copy(alpha = 0.14f) else c.bgPrimary)
                     .border(1.dp, if (on) c.sealRed else c.cardHairline, shape)
                     .clickable { onSelect(value) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = KnotTheme.typography.label, color = if (on) c.sealRed else c.textSecondary)
+                Text(
+                    label,
+                    maxLines = 1,
+                    style = KnotTheme.typography.label,
+                    color = if (on) c.sealRed else c.textSecondary,
+                )
             }
         }
     }

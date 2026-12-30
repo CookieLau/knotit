@@ -1,5 +1,6 @@
 package com.knotit.app.data.repository
 
+import androidx.room.withTransaction
 import com.knotit.app.data.local.CompressedPhotoResult
 import com.knotit.app.data.local.EventEntity
 import com.knotit.app.data.local.KnotDatabase
@@ -14,6 +15,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+
+data class ChildEventInput(
+    val existingId: String? = null,
+    val name: String,
+    val colorKey: String
+)
 
 class KnotRepository(
     private val database: KnotDatabase,
@@ -119,6 +126,39 @@ class KnotRepository(
         return entity
     }
 
+    suspend fun createEventWithChildren(
+        name: String,
+        colorKey: String? = null,
+        cadenceType: CadenceType = CadenceType.CONTINUOUS,
+        thresholdDays: Int? = null,
+        anchorDate: String? = null,
+        remindAdvanceDays: Int = 0,
+        reminderEnabled: Boolean = false,
+        children: List<ChildEventInput> = emptyList()
+    ): EventEntity = database.withTransaction {
+        val parent = createEvent(
+            name = name,
+            parentId = null,
+            colorKey = colorKey,
+            cadenceType = cadenceType,
+            thresholdDays = thresholdDays,
+            anchorDate = anchorDate,
+            remindAdvanceDays = remindAdvanceDays,
+            reminderEnabled = reminderEnabled
+        )
+        children
+            .filter { it.name.isNotBlank() }
+            .forEach { child ->
+                createEvent(
+                    name = child.name,
+                    parentId = parent.id,
+                    colorKey = child.colorKey.ifBlank { null },
+                    cadenceType = CadenceType.INHERIT
+                )
+            }
+        parent
+    }
+
     suspend fun updateEvent(event: EventEntity): EventEntity {
         val now = System.currentTimeMillis()
         val updated = event.copy(
@@ -130,7 +170,48 @@ class KnotRepository(
         return updated
     }
 
-    suspend fun reorderEvents(orderedIds: List<String>) {
+    suspend fun updateEventWithChildren(
+        event: EventEntity,
+        children: List<ChildEventInput>,
+        removedChildIds: Set<String> = emptySet()
+    ): EventEntity = database.withTransaction {
+        val updatedParent = updateEvent(event)
+        val existingById = eventDao.getChildEvents(updatedParent.id).associateBy { it.id }
+
+        removedChildIds.forEach { childId ->
+            if (childId in existingById) {
+                deleteEvent(childId)
+            }
+        }
+
+        children
+            .filter { it.name.isNotBlank() }
+            .forEach { child ->
+                val existingChild = child.existingId?.let { existingById[it] }
+                if (existingChild != null) {
+                    val trimmed = child.name.trim()
+                    val resolvedColor = child.colorKey.ifBlank { existingChild.colorKey }
+                    if (existingChild.name != trimmed || existingChild.colorKey != resolvedColor) {
+                        updateEvent(
+                            existingChild.copy(
+                                name = trimmed,
+                                colorKey = resolvedColor
+                            )
+                        )
+                    }
+                } else {
+                    createEvent(
+                        name = child.name,
+                        parentId = updatedParent.id,
+                        colorKey = child.colorKey.ifBlank { null },
+                        cadenceType = CadenceType.INHERIT
+                    )
+                }
+            }
+        updatedParent
+    }
+
+    suspend fun reorderEvents(orderedIds: List<String>) = database.withTransaction {
         val now = System.currentTimeMillis()
         orderedIds.forEachIndexed { index, id ->
             eventDao.updateSortOrder(
@@ -142,7 +223,7 @@ class KnotRepository(
         }
     }
 
-    suspend fun deleteEvent(eventId: String) {
+    suspend fun deleteEvent(eventId: String) = database.withTransaction {
         val now = System.currentTimeMillis()
         val childIds = eventDao.getChildEvents(eventId).map { it.id }
         val allEventIds = listOf(eventId) + childIds
@@ -270,32 +351,33 @@ class KnotRepository(
         return updated
     }
 
-    suspend fun addPhotoToLog(logId: String, compressed: CompressedPhotoResult): KnotPhotoEntity? {
-        val existingPhotos = photoDao.getPhotosForLog(logId)
-        if (existingPhotos.size >= MAX_PHOTOS_PER_LOG) return null
+    suspend fun addPhotoToLog(logId: String, compressed: CompressedPhotoResult): KnotPhotoEntity? =
+        database.withTransaction {
+            val existingPhotos = photoDao.getPhotosForLog(logId)
+            if (existingPhotos.size >= MAX_PHOTOS_PER_LOG) return@withTransaction null
 
-        val now = System.currentTimeMillis()
-        val userId = preferencesRepository.getPreferences().signedInUserId
-        val nextSortOrder = (existingPhotos.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            val now = System.currentTimeMillis()
+            val userId = preferencesRepository.getPreferences().signedInUserId
+            val nextSortOrder = (existingPhotos.maxOfOrNull { it.sortOrder } ?: -1) + 1
 
-        val photo = KnotPhotoEntity(
-            id = compressed.id,
-            userId = userId,
-            logId = logId,
-            localUri = compressed.localUri,
-            remotePath = userId?.let { "$it/$logId/${compressed.id}.webp" } ?: "",
-            sizeBytes = compressed.sizeBytes,
-            width = compressed.width,
-            height = compressed.height,
-            sortOrder = nextSortOrder.coerceAtMost(MAX_PHOTOS_PER_LOG - 1),
-            createdAt = now,
-            updatedAt = now,
-            deletedAt = null,
-            syncStatus = SyncStatus.PENDING
-        )
-        photoDao.upsert(photo)
-        return photo
-    }
+            val photo = KnotPhotoEntity(
+                id = compressed.id,
+                userId = userId,
+                logId = logId,
+                localUri = compressed.localUri,
+                remotePath = userId?.let { "$it/$logId/${compressed.id}.webp" } ?: "",
+                sizeBytes = compressed.sizeBytes,
+                width = compressed.width,
+                height = compressed.height,
+                sortOrder = nextSortOrder,
+                createdAt = now,
+                updatedAt = now,
+                deletedAt = null,
+                syncStatus = SyncStatus.PENDING
+            )
+            photoDao.upsert(photo)
+            photo
+        }
 
     suspend fun removePhoto(photoId: String) {
         val now = System.currentTimeMillis()
@@ -306,17 +388,17 @@ class KnotRepository(
      * Soft-deletes (unties) a knot and its photos. Returns the `deletedAt` timestamp
      * so [restoreKnot] can losslessly undo both log and photos within the 3-second window.
      */
-    suspend fun untieKnot(logId: String): Long {
+    suspend fun untieKnot(logId: String): Long = database.withTransaction {
         val deletedAt = System.currentTimeMillis()
         logDao.markDeleted(logId, deletedAt = deletedAt, syncStatus = SyncStatus.PENDING)
         photoDao.markDeletedByLogId(logId, deletedAt = deletedAt, syncStatus = SyncStatus.PENDING)
-        return deletedAt
+        deletedAt
     }
 
     /**
      * Restores a soft-deleted knot (and its photos if [deletedAt] is provided) within the 3s undo window.
      */
-    suspend fun restoreKnot(logId: String, deletedAt: Long? = null) {
+    suspend fun restoreKnot(logId: String, deletedAt: Long? = null) = database.withTransaction {
         val now = System.currentTimeMillis()
         logDao.restoreLog(logId, updatedAt = now, syncStatus = SyncStatus.PENDING)
         if (deletedAt != null) {

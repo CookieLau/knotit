@@ -25,7 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +73,12 @@ fun UndoKnotToast(
 ) {
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
     val progress = remember(state?.id) { Animatable(1f) }
+    var lastRenderedState by remember { mutableStateOf(state) }
+    if (state != null) {
+        lastRenderedState = state
+    }
 
     LaunchedEffect(state?.id) {
         if (state != null) {
@@ -78,7 +87,7 @@ fun UndoKnotToast(
                 targetValue = 0f,
                 animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
             )
-            onDismiss()
+            currentOnDismiss()
         }
     }
 
@@ -88,7 +97,7 @@ fun UndoKnotToast(
         enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(tween(180)),
         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(tween(160)),
     ) {
-        val activeState = state ?: return@AnimatedVisibility
+        val activeState = lastRenderedState ?: return@AnimatedVisibility
         val shape = RoundedCornerShape(16.dp)
         val messageText = when (activeState.mode) {
             KnotToastMode.TIE -> "已系上一结 · ${activeState.eventName}"

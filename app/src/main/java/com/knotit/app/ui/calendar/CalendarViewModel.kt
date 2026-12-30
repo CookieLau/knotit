@@ -12,6 +12,8 @@ import com.knotit.app.data.local.EventEntity
 import com.knotit.app.data.local.KnotLogEntity
 import com.knotit.app.data.local.WeekStartDay
 import com.knotit.app.data.repository.KnotRepository
+import com.knotit.app.domain.DailyRollup
+import com.knotit.app.domain.DayKnotInfo
 import com.knotit.app.ui.home.KnotVisualMapper
 import com.knotit.app.ui.sheets.KnotToastController
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,7 +65,7 @@ class CalendarViewModel(container: AppContainer) : ViewModel() {
         mode = newMode
     }
 
-    fun selectParent(id: String) {
+    fun selectParent(id: String?) {
         filterParentId = id
         filterChildId = null
     }
@@ -77,7 +79,10 @@ class CalendarViewModel(container: AppContainer) : ViewModel() {
         mode = CalendarMode.MONTH
         month = yearMonth
         year = yearMonth.year
-        if (eventId != null) {
+        if (eventId == null) {
+            filterParentId = null
+            filterChildId = null
+        } else {
             val ev = data.value.events.firstOrNull { it.id == eventId }
             if (ev?.parentId != null) {
                 filterParentId = ev.parentId
@@ -120,6 +125,35 @@ class CalendarViewModel(container: AppContainer) : ViewModel() {
     }
 
     companion object {
+        /** Aggregates all active events' logs across every category, preserving each log's event color. */
+        fun rollupForAllEvents(
+            allEvents: List<EventEntity>,
+            allLogs: List<KnotLogEntity>,
+        ): Map<String, DailyRollup> {
+            val activeEventsById = allEvents.filter { it.deletedAt == null }.associateBy { it.id }
+            return allLogs
+                .asSequence()
+                .filter { it.deletedAt == null }
+                .sortedBy { it.occurredAt }
+                .mapNotNull { log ->
+                    val event = activeEventsById[log.eventId] ?: return@mapNotNull null
+                    DayKnotInfo(
+                        logId = log.id,
+                        eventId = event.id,
+                        eventName = event.name,
+                        parentEventId = event.parentId,
+                        colorKey = event.colorKey,
+                        occurredAt = log.occurredAt,
+                        endedAt = log.endedAt,
+                        localDate = log.localDate,
+                        pendingSubSelection = log.pendingSubSelection,
+                        note = log.note,
+                    )
+                }
+                .groupBy { it.localDate }
+                .mapValues { (date, dayKnots) -> DailyRollup(localDate = date, knots = dayKnots) }
+        }
+
         fun factory(context: Context): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =

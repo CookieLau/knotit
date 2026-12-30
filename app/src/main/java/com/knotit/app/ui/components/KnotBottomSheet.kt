@@ -23,10 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.knotit.app.core.theme.KnotTheme
 
 /**
- * Zero-close-button ModalBottomSheet wrapper (DESIGN_SYSTEM.md §6.3 & TECH_SPEC.md §2).
+ * Oriental Xuan-paper ModalBottomSheet wrapper.
  *
- * - Drag Handle only; no top-right Close/Cancel/Done button.
- * - Scrim tap, swipe down, or system back invokes [onDismissRequest] (where callers auto-save).
+ * - Read-only sheets dismiss directly on scrim tap / swipe down / back.
+ * - Write/editor sheets use explicit primary confirmation buttons, while scrim tap / swipe down /
+ *   back triggers cancel (with unsaved-changes confirmation when modified).
  * - Explicitly applies `Modifier.navigationBarsPadding().imePadding()` for Edge-to-Edge safety.
  */
 @OptIn(ExperimentalMaterial3Api::class)

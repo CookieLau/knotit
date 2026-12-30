@@ -1,8 +1,10 @@
 package com.knotit.app.ui.sheets
 
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,31 +23,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil3.compose.AsyncImage
 import com.knotit.app.core.theme.KnotPalette
 import com.knotit.app.core.theme.KnotTheme
+import com.knotit.app.data.local.CompressedPhotoResult
 import com.knotit.app.data.local.EventEntity
 import com.knotit.app.data.local.KnotPhotoEntity
 import com.knotit.app.data.local.PhotoCompressor
@@ -63,13 +69,30 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
+private const val LOG_DETAIL_TAG = "LogDetailSheet"
+
+private data class LogDetailSnapshot(
+    val eventId: String?,
+    val date: LocalDate,
+    val startTime: LocalTime,
+    val hasEnd: Boolean,
+    val endTime: LocalTime,
+    val note: String,
+)
+
+private data class DisplayPhotoItem(
+    val id: String,
+    val localUri: String,
+    val isPending: Boolean,
+)
+
 /**
  * 3rd-stage progressive detail & full edit drawer.
  *
- * - Edit mode: pass [logId].
- * - Backfill (new) mode: pass [newEventId] + [newDate]; the knot is created on first photo,
- *   on `补系一结`, or on dismiss when anything was touched.
- * Auto-saves on scrim tap / swipe down / back. No close / cancel / done buttons.
+ * - Edit mode: pass [logId]; explicit `保存` button persists changes (including staged photos).
+ * - Backfill (new) mode: pass [newEventId] + [newDate]; explicit `补系一结` button creates the knot.
+ * - Scrim tap, swipe down, or Back cancels (prompting confirmation when modified, and cleaning up
+ *   any staged photo files on discard).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -84,45 +107,78 @@ fun LogDetailSheet(
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now() }
 
     val events by repository.observeAllEvents().collectAsState(initial = emptyList<EventEntity>())
 
-    var currentLogId by remember { mutableStateOf(logId) }
-    var loaded by remember { mutableStateOf(logId == null) }
-    var eventId by remember { mutableStateOf(newEventId) }
-    var date by remember { mutableStateOf(newDate ?: today) }
-    var startTime by remember {
+    var currentLogId by remember(logId) { mutableStateOf(logId) }
+    var loaded by remember(logId) { mutableStateOf(logId == null) }
+    var eventId by remember(logId, newEventId) { mutableStateOf(newEventId) }
+    var date by remember(logId, newDate) { mutableStateOf(newDate ?: today) }
+    var startTime by remember(logId, newDate) {
         mutableStateOf(
             if (newDate != null && newDate != today) LocalTime.of(12, 0)
             else LocalTime.now().withSecond(0).withNano(0)
         )
     }
-    var hasEnd by remember { mutableStateOf(false) }
-    var endTime by remember { mutableStateOf(LocalTime.of(0, 0)) }
-    var note by remember { mutableStateOf("") }
-    var dirty by remember { mutableStateOf(false) }
-    var touchedEvent by remember { mutableStateOf(false) }
-    var timeExpanded by remember { mutableStateOf(false) }
-    var moreExpanded by remember { mutableStateOf(false) }
-    var previewPhoto by remember { mutableStateOf<KnotPhotoEntity?>(null) }
+    var hasEnd by remember(logId) { mutableStateOf(false) }
+    var endTime by remember(logId) { mutableStateOf(LocalTime.of(0, 0)) }
+    var note by remember(logId) { mutableStateOf("") }
+    var touchedEvent by remember(logId) { mutableStateOf(false) }
+    var timeExpanded by remember(logId) { mutableStateOf(false) }
+    var previewPhotoUri by remember { mutableStateOf<String?>(null) }
+
+    var pendingAddedPhotos by remember(logId) { mutableStateOf<List<CompressedPhotoResult>>(emptyList()) }
+    var pendingRemovedPhotoIds by remember(logId) { mutableStateOf<Set<String>>(emptySet()) }
+    var isCompressingPhoto by remember { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf<String?>(null) }
+
+    var initialSnapshot by remember(logId) {
+        mutableStateOf(
+            if (logId == null) {
+                LogDetailSnapshot(
+                    eventId = eventId,
+                    date = date,
+                    startTime = startTime,
+                    hasEnd = hasEnd,
+                    endTime = endTime,
+                    note = note,
+                )
+            } else {
+                null
+            }
+        )
+    }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
 
     LaunchedEffect(logId) {
         if (logId != null) {
+            loaded = false
             val log = repository.getLogById(logId)
             if (log != null) {
                 eventId = log.eventId
                 val start = Instant.ofEpochMilli(log.occurredAt).atZone(zone)
                 date = runCatching { LocalDate.parse(log.localDate) }.getOrDefault(start.toLocalDate())
                 startTime = start.toLocalTime().withSecond(0).withNano(0)
-                log.endedAt?.let {
+                if (log.endedAt != null) {
                     hasEnd = true
-                    endTime = Instant.ofEpochMilli(it).atZone(zone).toLocalTime().withSecond(0).withNano(0)
+                    endTime = Instant.ofEpochMilli(log.endedAt).atZone(zone).toLocalTime().withSecond(0).withNano(0)
+                } else {
+                    hasEnd = false
+                    endTime = LocalTime.of(0, 0)
                 }
                 note = log.note
             }
+            initialSnapshot = LogDetailSnapshot(
+                eventId = eventId,
+                date = date,
+                startTime = startTime,
+                hasEnd = hasEnd,
+                endTime = endTime,
+                note = note,
+            )
             loaded = true
         }
     }
@@ -130,51 +186,120 @@ fun LogDetailSheet(
     val photoFlow: Flow<List<KnotPhotoEntity>> = remember(currentLogId) {
         currentLogId?.let { repository.observePhotosForLog(it) } ?: flowOf(emptyList())
     }
-    val photos by photoFlow.collectAsState(initial = emptyList())
+    val persistedPhotos by photoFlow.collectAsState(initial = emptyList())
+
+    val visiblePhotos = remember(persistedPhotos, pendingRemovedPhotoIds, pendingAddedPhotos) {
+        buildList {
+            persistedPhotos
+                .filter { it.id !in pendingRemovedPhotoIds }
+                .forEach { add(DisplayPhotoItem(id = it.id, localUri = it.localUri, isPending = false)) }
+            pendingAddedPhotos
+                .forEach { add(DisplayPhotoItem(id = it.id, localUri = it.localUri, isPending = true)) }
+        }
+    }
 
     val endValid = !hasEnd || !endTime.isBefore(startTime)
+
+    val hasUnsavedChanges = loaded && (
+        initialSnapshot?.let { snap ->
+            eventId != snap.eventId ||
+                date != snap.date ||
+                startTime != snap.startTime ||
+                hasEnd != snap.hasEnd ||
+                (hasEnd && endTime != snap.endTime) ||
+                note != snap.note
+        } == true ||
+            touchedEvent ||
+            pendingAddedPhotos.isNotEmpty() ||
+            pendingRemovedPhotoIds.isNotEmpty()
+        )
+
+    val currentHasUnsaved by rememberUpdatedState(hasUnsavedChanges)
+    val currentIsSaving by rememberUpdatedState(isSaving)
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden) {
+                if (currentIsSaving) return@rememberModalBottomSheetState false
+                if (currentHasUnsaved) {
+                    showDiscardConfirm = true
+                    return@rememberModalBottomSheetState false
+                }
+            }
+            true
+        },
+    )
+
+    fun discardAndDismiss() {
+        val toClean = pendingAddedPhotos
+        pendingAddedPhotos = emptyList()
+        pendingRemovedPhotoIds = emptySet()
+        toClean.forEach { photoCompressor.deletePhotoFile(it.localUri) }
+        onDismiss()
+    }
+
+    fun requestCancel() {
+        if (isSaving) return
+        if (hasUnsavedChanges) {
+            showDiscardConfirm = true
+        } else {
+            discardAndDismiss()
+        }
+    }
 
     fun occurredMillis(): Long = date.atTime(startTime).atZone(zone).toInstant().toEpochMilli()
     fun endedMillis(): Long? =
         if (hasEnd && endValid) date.atTime(endTime).atZone(zone).toInstant().toEpochMilli() else null
 
-    suspend fun ensureLog(): String? {
-        currentLogId?.let { return it }
-        val eid = eventId ?: return null
-        val id = repository.quickTieKnot(
-            eventId = eid,
-            occurredAt = occurredMillis(),
-            localDate = date.toString(),
-            endedAt = endedMillis(),
-            note = note,
-        )
-        currentLogId = id
-        return id
-    }
-
-    suspend fun persist() {
-        val id = currentLogId
-        if (id == null) {
-            if (dirty && eventId != null) ensureLog()
-            return
-        }
-        if (!dirty) return
-        repository.updateLogDetails(
-            logId = id,
-            eventId = eventId,
-            occurredAt = occurredMillis(),
-            endedAt = endedMillis(),
-            clearEndedAt = endedMillis() == null,
-            localDate = date.toString(),
-            note = note,
-            clearPendingSubSelection = touchedEvent,
-        )
-    }
-
     fun saveAndDismiss() {
+        val targetEventId = eventId ?: return
+        if (isSaving || isCompressingPhoto || !endValid) return
+        isSaving = true
         scope.launch {
-            withContext(NonCancellable) { persist() }
-            onDismiss()
+            val saved = runCatching {
+                withContext(NonCancellable) {
+                    val existingId = currentLogId
+                    val resolvedLogId = if (existingId == null) {
+                        val createdId = repository.quickTieKnot(
+                            eventId = targetEventId,
+                            occurredAt = occurredMillis(),
+                            localDate = date.toString(),
+                            endedAt = endedMillis(),
+                            note = note,
+                        )
+                        currentLogId = createdId
+                        createdId
+                    } else {
+                        repository.updateLogDetails(
+                            logId = existingId,
+                            eventId = targetEventId,
+                            occurredAt = occurredMillis(),
+                            endedAt = endedMillis(),
+                            clearEndedAt = endedMillis() == null,
+                            localDate = date.toString(),
+                            note = note,
+                            clearPendingSubSelection = touchedEvent,
+                        )
+                        existingId
+                    }
+
+                    pendingRemovedPhotoIds.forEach { photoId ->
+                        repository.removePhoto(photoId)
+                    }
+                    pendingAddedPhotos.forEach { compressed ->
+                        repository.addPhotoToLog(resolvedLogId, compressed)
+                    }
+                    pendingAddedPhotos = emptyList()
+                    pendingRemovedPhotoIds = emptySet()
+                }
+            }.onFailure { e ->
+                Log.e(LOG_DETAIL_TAG, "Failed to save log details", e)
+            }.isSuccess
+            isSaving = false
+            if (saved) {
+                onDismiss()
+            }
         }
     }
 
@@ -182,18 +307,27 @@ fun LogDetailSheet(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
+            if (visiblePhotos.size >= KnotRepository.MAX_PHOTOS_PER_LOG) return@rememberLauncherForActivityResult
+            photoError = null
+            isCompressingPhoto = true
             scope.launch {
                 runCatching {
-                    val id = ensureLog() ?: return@runCatching
-                    val result = photoCompressor.compressFromUri(uri)
-                    repository.addPhotoToLog(id, result)
-                    dirty = true
+                    photoCompressor.compressFromUri(uri)
+                }.onSuccess { result ->
+                    pendingAddedPhotos = pendingAddedPhotos + result
+                }.onFailure { e ->
+                    Log.e(LOG_DETAIL_TAG, "Failed to compress picked photo: $uri", e)
+                    photoError = "图片处理失败，请重试"
                 }
+                isCompressingPhoto = false
             }
         }
     }
 
-    KnotBottomSheet(onDismissRequest = { saveAndDismiss() }) {
+    KnotBottomSheet(
+        onDismissRequest = { requestCancel() },
+        sheetState = sheetState,
+    ) {
         if (!loaded) {
             Spacer(Modifier.height(160.dp))
             return@KnotBottomSheet
@@ -205,26 +339,22 @@ fun LogDetailSheet(
         }
         val children = parentEvent?.let { p -> events.filter { it.parentId == p.id }.sortedBy { it.sortOrder } }
             .orEmpty()
+        val accentColor = KnotPalette.colorFor((currentEvent ?: parentEvent)?.colorKey.orEmpty(), colors.isDark)
 
         val datePicker = rememberDatePickerState(
             initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         val startPicker = rememberTimePickerState(startTime.hour, startTime.minute, true)
-        val endPicker = rememberTimePickerState(endTime.hour, endTime.minute, true)
 
         LaunchedEffect(datePicker.selectedDateMillis) {
             datePicker.selectedDateMillis?.let {
                 val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                if (picked != date) { date = picked; dirty = true }
+                if (picked != date) date = picked
             }
         }
         LaunchedEffect(startPicker.hour, startPicker.minute) {
             val t = LocalTime.of(startPicker.hour, startPicker.minute)
-            if (t != startTime) { startTime = t; dirty = true }
-        }
-        LaunchedEffect(endPicker.hour, endPicker.minute) {
-            val t = LocalTime.of(endPicker.hour, endPicker.minute)
-            if (t != endTime) { endTime = t; dirty = true }
+            if (t != startTime) startTime = t
         }
 
         Column(
@@ -232,24 +362,41 @@ fun LogDetailSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header: event name
-            if (parentEvent != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ColorBead(
-                        KnotPalette.colorFor((currentEvent ?: parentEvent).colorKey, colors.isDark),
-                        size = 12.dp,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        text = if (currentEvent != null && currentEvent.parentId != null)
-                            "${parentEvent.name} · ${currentEvent.name}" else parentEvent.name,
-                        style = typography.cardTitle,
-                        color = colors.textPrimary,
-                    )
+            // Header: event name + cancel
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (parentEvent != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        ColorBead(accentColor, size = 12.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            text = if (currentEvent.parentId != null)
+                                "${parentEvent.name} · ${currentEvent.name}" else parentEvent.name,
+                            style = typography.cardTitle,
+                            color = colors.textPrimary,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
+                Text(
+                    text = "取消",
+                    style = typography.bodySmall,
+                    color = colors.textMuted,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !isSaving) { requestCancel() }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
             }
 
             // Sub-event selector
@@ -262,14 +409,14 @@ fun LogDetailSheet(
                         text = "仅${parentEvent?.name.orEmpty()}",
                         selected = eventId == parentEvent?.id,
                         accent = KnotPalette.colorFor(parentEvent?.colorKey.orEmpty(), colors.isDark),
-                        onClick = { eventId = parentEvent?.id; touchedEvent = true; dirty = true },
+                        onClick = { eventId = parentEvent?.id; touchedEvent = true },
                     )
                     children.forEach { child ->
                         SoftChip(
                             text = child.name,
                             selected = eventId == child.id,
                             accent = KnotPalette.colorFor(child.colorKey, colors.isDark),
-                            onClick = { eventId = child.id; touchedEvent = true; dirty = true },
+                            onClick = { eventId = child.id; touchedEvent = true },
                         )
                     }
                 }
@@ -313,8 +460,15 @@ fun LogDetailSheet(
                     SheetLabel("开始时间")
                     TimeInput(state = startPicker)
                     if (hasEnd) {
-                        SheetLabel("结束时间")
-                        TimeInput(state = endPicker)
+                        key(hasEnd) {
+                            val endPicker = rememberTimePickerState(endTime.hour, endTime.minute, true)
+                            LaunchedEffect(endPicker.hour, endPicker.minute) {
+                                val t = LocalTime.of(endPicker.hour, endPicker.minute)
+                                if (t != endTime) endTime = t
+                            }
+                            SheetLabel("结束时间")
+                            TimeInput(state = endPicker)
+                        }
                     }
                 }
             }
@@ -334,7 +488,6 @@ fun LogDetailSheet(
                             endTime = if (startTime.hour < 23) startTime.plusHours(1) else LocalTime.of(23, 59)
                             timeExpanded = true
                         }
-                        dirty = true
                     }
                     .padding(vertical = 4.dp),
             )
@@ -345,29 +498,31 @@ fun LogDetailSheet(
             // Note
             SoftTextField(
                 value = note,
-                onValueChange = {
-                    note = it.take(KnotRepository.MAX_NOTE_LENGTH)
-                    dirty = true
-                },
+                onValueChange = { note = it.take(KnotRepository.MAX_NOTE_LENGTH) },
                 placeholder = "写点什么…",
                 singleLine = false,
                 minLines = 2,
-                tonal = false,
+                tonal = true,
             )
 
-            // More (photos)
-            Text(
-                text = if (moreExpanded) "▴ 记录更多（现场照片）" else "▾ 记录更多（现场照片）",
-                style = typography.bodySmall,
-                color = colors.textSecondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { moreExpanded = !moreExpanded }
-                    .padding(vertical = 4.dp),
-            )
-            AnimatedVisibility(visible = moreExpanded) {
+            // Photos (clean, always visible)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SheetLabel("照片")
+                    if (visiblePhotos.isNotEmpty()) {
+                        Text(
+                            text = "${visiblePhotos.size}/${KnotRepository.MAX_PHOTOS_PER_LOG}",
+                            style = typography.caption,
+                            color = colors.textMuted,
+                        )
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    photos.forEach { photo ->
+                    visiblePhotos.forEach { photo ->
                         Box(modifier = Modifier.size(84.dp)) {
                             AsyncImage(
                                 model = photoCompressor.resolvePhotoFile(photo.localUri),
@@ -376,7 +531,8 @@ fun LogDetailSheet(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .clickable { previewPhoto = photo },
+                                    .background(colors.textPrimary.copy(alpha = 0.05f))
+                                    .clickable { previewPhotoUri = photo.localUri },
                             )
                             Box(
                                 modifier = Modifier
@@ -386,7 +542,12 @@ fun LogDetailSheet(
                                     .clip(CircleShape)
                                     .background(colors.scrim)
                                     .clickable {
-                                        scope.launch { repository.removePhoto(photo.id) }
+                                        if (photo.isPending) {
+                                            pendingAddedPhotos = pendingAddedPhotos.filterNot { it.id == photo.id }
+                                            photoCompressor.deletePhotoFile(photo.localUri)
+                                        } else {
+                                            pendingRemovedPhotoIds = pendingRemovedPhotoIds + photo.id
+                                        }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -394,60 +555,75 @@ fun LogDetailSheet(
                             }
                         }
                     }
-                    if (photos.size < KnotRepository.MAX_PHOTOS_PER_LOG) {
+
+                    if (visiblePhotos.size < KnotRepository.MAX_PHOTOS_PER_LOG) {
                         Box(
                             modifier = Modifier
                                 .size(84.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(colors.textPrimary.copy(alpha = 0.05f))
-                                .clickable {
-                                    if (eventId != null) {
-                                        pickLauncher.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                        )
-                                    }
+                                .clickable(enabled = !isCompressingPhoto && eventId != null) {
+                                    pickLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("+", style = typography.screenTitle, color = colors.textMuted)
+                            if (isCompressingPhoto) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colors.textMuted,
+                                )
+                            } else {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text("+", style = typography.sectionTitle, color = colors.textMuted)
+                                    Text("添加照片", style = typography.caption, color = colors.textMuted)
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            if (currentLogId == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            KnotPalette.colorFor(
-                                (currentEvent ?: parentEvent)?.colorKey.orEmpty(), colors.isDark
-                            ).copy(alpha = 0.2f)
-                        )
-                        .clickable {
-                            dirty = true
-                            saveAndDismiss()
-                        }
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("补系一结", style = typography.body, color = colors.textPrimary)
+                photoError?.let { err ->
+                    Text(err, style = typography.caption, color = colors.sealRed)
                 }
             }
+
+            Spacer(Modifier.height(2.dp))
+
+            SheetPrimaryButton(
+                text = if (currentLogId == null) "补系一结" else "保存",
+                enabled = eventId != null && endValid && !isSaving && !isCompressingPhoto,
+                accent = accentColor,
+                onClick = { saveAndDismiss() },
+            )
         }
     }
 
-    previewPhoto?.let { photo ->
-        Dialog(onDismissRequest = { previewPhoto = null }) {
+    if (showDiscardConfirm) {
+        SheetDiscardDialog(
+            onContinueEditing = { showDiscardConfirm = false },
+            onDiscard = {
+                showDiscardConfirm = false
+                discardAndDismiss()
+            },
+        )
+    }
+
+    previewPhotoUri?.let { localUri ->
+        Dialog(onDismissRequest = { previewPhotoUri = null }) {
             AsyncImage(
-                model = photoCompressor.resolvePhotoFile(photo.localUri),
+                model = photoCompressor.resolvePhotoFile(localUri),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .clickable { previewPhoto = null },
+                    .clickable { previewPhotoUri = null },
             )
         }
     }

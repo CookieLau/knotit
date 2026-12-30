@@ -60,42 +60,56 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signInWithIdToken(idToken: String, nonce: String?, fallbackName: String?) = viewModelScope.launch {
         busy.value = true
-        val result = container.authSyncManager.signInWithGoogleIdToken(idToken, nonce, fallbackName)
-        message.value = result.fold(
-            onSuccess = { "登录成功，正在同步" },
-            onFailure = { "云端暂未连接，所有记录已安全保存在本机" },
-        )
-        if (result.isSuccess) syncNow()
-        busy.value = false
+        try {
+            val result = container.authSyncManager.signInWithGoogleIdToken(idToken, nonce, fallbackName)
+            message.value = result.fold(
+                onSuccess = {
+                    WidgetUpdater.updateAllWidgets(getApplication())
+                    "登录成功，云端已同步"
+                },
+                onFailure = { "云端暂未连接，所有记录已安全保存在本机" },
+            )
+        } finally {
+            busy.value = false
+        }
     }
 
     fun reportSignInProblem(text: String) { message.value = text }
 
     fun syncNow() = viewModelScope.launch {
         busy.value = true
-        val r = runCatching { container.authSyncManager.syncNow() }.getOrNull()
-        message.value = when (r) {
-            is SyncResult.Success -> "同步完成"
-            is SyncResult.OfflineOrPaused -> r.userMessage
-            is SyncResult.Skipped -> "云端暂未连接，所有记录已安全保存在本机"
-            null -> "云端暂未连接，所有记录已安全保存在本机"
+        try {
+            val r = runCatching { container.authSyncManager.syncNow() }.getOrNull()
+            message.value = when (r) {
+                is SyncResult.Success -> "同步完成"
+                is SyncResult.OfflineOrPaused -> r.userMessage
+                is SyncResult.Skipped -> "云端暂未连接，所有记录已安全保存在本机"
+                null -> "云端暂未连接，所有记录已安全保存在本机"
+            }
+        } finally {
+            busy.value = false
         }
-        busy.value = false
     }
 
     fun signOut(clearLocal: Boolean) = viewModelScope.launch {
         busy.value = true
-        val r = runCatching { container.authSyncManager.signOut(clearLocal) }.getOrNull()
-        message.value = if (r?.isSuccess == true) "已登出" else "登出时遇到问题，本地记录不受影响"
-        busy.value = false
-        WidgetUpdater.updateAllWidgets(getApplication())
+        try {
+            val r = runCatching { container.authSyncManager.signOut(clearLocal) }.getOrNull()
+            message.value = if (r?.isSuccess == true) "已登出" else "登出时遇到问题，本地记录不受影响"
+            WidgetUpdater.updateAllWidgets(getApplication())
+        } finally {
+            busy.value = false
+        }
     }
 
     fun deleteCloudAccount() = viewModelScope.launch {
         busy.value = true
-        val r = runCatching { container.authSyncManager.deleteCloudAccountData() }.getOrNull()
-        message.value = if (r?.isSuccess == true) "云端数据已永久删除并已注销" else "暂时无法删除云端数据，请联网后重试"
-        busy.value = false
+        try {
+            val r = runCatching { container.authSyncManager.deleteCloudAccountData() }.getOrNull()
+            message.value = if (r?.isSuccess == true) "云端数据已永久删除并已注销" else "暂时无法删除云端数据，请联网后重试"
+        } finally {
+            busy.value = false
+        }
     }
 
     fun exportBackup(uri: Uri) = io("备份已导出", "导出失败，请换个位置重试") {
@@ -112,22 +126,28 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importBackup(uri: Uri) = viewModelScope.launch {
         busy.value = true
-        val app = getApplication<Application>()
-        message.value = runCatching {
-            val isZip = (app.contentResolver.getType(uri)?.contains("zip") == true) ||
-                (uri.toString().lowercase().contains("zip") && !uri.toString().lowercase().endsWith("json"))
-            val res = app.contentResolver.openInputStream(uri)!!.use {
-                container.backupManager.importBackupZipOrJson(it, isZip)
-            }
-            WidgetUpdater.updateAllWidgets(app)
-            "已导入 ${res.eventsImported} 个事件、${res.logsImported} 条结绳记录"
-        }.getOrElse { "导入失败，文件格式似乎不正确" }
-        busy.value = false
+        try {
+            val app = getApplication<Application>()
+            message.value = runCatching {
+                val isZip = (app.contentResolver.getType(uri)?.contains("zip") == true) ||
+                    (uri.toString().lowercase().contains("zip") && !uri.toString().lowercase().endsWith("json"))
+                val res = app.contentResolver.openInputStream(uri)!!.use {
+                    container.backupManager.importBackupZipOrJson(it, isZip)
+                }
+                WidgetUpdater.updateAllWidgets(app)
+                "已导入 ${res.eventsImported} 个事件、${res.logsImported} 条结绳记录"
+            }.getOrElse { "导入失败，文件格式似乎不正确" }
+        } finally {
+            busy.value = false
+        }
     }
 
     private fun io(ok: String, fail: String, block: suspend () -> Unit) = viewModelScope.launch {
         busy.value = true
-        message.value = runCatching { block() }.fold({ ok }, { fail })
-        busy.value = false
+        try {
+            message.value = runCatching { block() }.fold({ ok }, { fail })
+        } finally {
+            busy.value = false
+        }
     }
 }

@@ -37,7 +37,8 @@ data class UserPreferences(
     val lastSyncTimestamp: Long = 0L,
     val signedInUserId: String? = null,
     val signedInEmail: String? = null,
-    val lastSyncMessage: String? = null
+    val lastSyncMessage: String? = null,
+    val hasCompletedOnboarding: Boolean = false
 ) {
     val isSignedIn: Boolean get() = !signedInUserId.isNullOrBlank()
 
@@ -62,6 +63,7 @@ class UserPreferencesRepository(context: Context) {
         val SIGNED_IN_USER_ID = stringPreferencesKey("signed_in_user_id")
         val SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         val LAST_SYNC_MESSAGE = stringPreferencesKey("last_sync_message")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
     }
 
     val preferencesFlow: Flow<UserPreferences> = dataStore.data.map { prefs ->
@@ -81,7 +83,8 @@ class UserPreferencesRepository(context: Context) {
             lastSyncTimestamp = prefs[Keys.LAST_SYNC_TIMESTAMP] ?: 0L,
             signedInUserId = prefs[Keys.SIGNED_IN_USER_ID],
             signedInEmail = prefs[Keys.SIGNED_IN_EMAIL],
-            lastSyncMessage = prefs[Keys.LAST_SYNC_MESSAGE]
+            lastSyncMessage = prefs[Keys.LAST_SYNC_MESSAGE],
+            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
         )
     }
 
@@ -149,6 +152,10 @@ class UserPreferencesRepository(context: Context) {
                 }
             }
         }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
     }
 
     suspend fun clearSyncAccountState() {

@@ -17,7 +17,6 @@ import com.knotit.app.domain.NarrativePrompt
 import com.knotit.app.domain.RollupAggregator
 import com.knotit.app.ui.sheets.KnotToastController
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -64,18 +63,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val weekStart = KnotVisualMapper.weekStartOf(today, prefs.weekStartDay)
         val weekEnd = weekStart.plusDays(6)
         val sorted = events.filter { it.deletedAt == null }
-        val byId = sorted.associateBy { it.id }
+        val activeLogs = logs.filter { it.deletedAt == null }
+        val logsByEventId = activeLogs.groupBy { it.eventId }
         val tops = sorted.filter { it.parentId == null }.sortedBy { it.sortOrder }
         val cards = tops.map { top ->
-            val familyLogs = RollupAggregator.logsForParentCategory(top.id, sorted, logs)
+            val familyLogs = RollupAggregator.logsForParentCategory(top.id, sorted, activeLogs)
             val children = sorted.filter { it.parentId == top.id }.sortedBy { it.sortOrder }.map { child ->
                 ChildRowState(
                     child,
-                    CadenceCalculator.calculate(child, logs.filter { it.eventId == child.id && it.deletedAt == null }, top, today)
+                    CadenceCalculator.calculate(child, logsByEventId[child.id].orEmpty(), top, today)
                         .primaryStatusText,
                 )
             }
-            val rollup = RollupAggregator.rollupForParent(top.id, sorted, logs)
+            val rollup = RollupAggregator.rollupForParent(top.id, sorted, activeLogs)
                 .filterKeys { it >= weekStart.toString() && it <= weekEnd.toString() }
             EventCardState(
                 event = top,
@@ -86,13 +86,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         }
         HomeUiState(
             loaded = true,
-            prompts = NarrativeEngine.generatePrompts(prefs.displayName, sorted, logs, today),
+            prompts = NarrativeEngine.generatePrompts(prefs.displayName, sorted, activeLogs, today),
             cards = cards,
             weekStartDay = prefs.weekStartDay,
             weekStart = weekStart,
             today = today,
-            totalKnots = logs.count { it.deletedAt == null },
-        ).also { byId.size }
+            totalKnots = activeLogs.size,
+        )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 

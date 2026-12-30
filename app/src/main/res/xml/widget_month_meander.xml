@@ -9,5 +9,7 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
     android:configure="com.knotit.app.widget.WidgetConfigActivity"
+    android:previewLayout="@layout/widget_preview_month"
     android:initialLayout="@layout/glance_default_loading_layout" />

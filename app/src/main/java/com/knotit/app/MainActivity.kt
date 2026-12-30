@@ -36,12 +36,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,12 +60,14 @@ import com.knotit.app.ui.calendar.CalendarMode
 import com.knotit.app.ui.calendar.CalendarScreen
 import com.knotit.app.ui.calendar.CalendarViewModel
 import com.knotit.app.ui.home.HomeScreen
+import com.knotit.app.ui.onboarding.OnboardingScreen
 import com.knotit.app.ui.profile.ProfileScreen
 import com.knotit.app.widget.WidgetUpdater
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import java.time.YearMonth
 
 private data class DeepLink(
@@ -87,14 +89,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         val container = AppContainer.getInstance(this)
         setContent {
-            val prefs by container.preferencesRepository.preferencesFlow.collectAsState(initial = UserPreferences())
+            val prefs by container.preferencesRepository.preferencesFlow.collectAsState(initial = null)
             val systemDark = isSystemInDarkTheme()
-            val isDark = when (prefs.themeMode) {
+            val isDark = when (prefs?.themeMode ?: ThemeMode.SYSTEM) {
                 ThemeMode.SYSTEM -> systemDark
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            SideEffect {
+            LaunchedEffect(isDark) {
                 val style = if (isDark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
@@ -103,7 +105,26 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             KnotTheme(darkTheme = isDark) {
-                MainRoot(container = container, deepLink = deepLink)
+                val loadedPrefs = prefs
+                if (loadedPrefs == null) {
+                    // Wait for initial DataStore emission on matching paper surface to avoid any flash
+                    Box(modifier = Modifier.fillMaxSize().background(KnotTheme.colors.bgPrimary))
+                } else if (!loadedPrefs.hasCompletedOnboarding) {
+                    val scope = rememberCoroutineScope()
+                    OnboardingScreen(
+                        initialDisplayName = loadedPrefs.displayName,
+                        onComplete = { nickname ->
+                            scope.launch {
+                                if (!nickname.isNullOrBlank()) {
+                                    container.preferencesRepository.setDisplayName(nickname)
+                                }
+                                container.preferencesRepository.setOnboardingCompleted(true)
+                            }
+                        },
+                    )
+                } else {
+                    MainRoot(container = container, deepLink = deepLink)
+                }
             }
         }
     }
