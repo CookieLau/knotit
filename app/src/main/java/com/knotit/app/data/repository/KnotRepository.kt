@@ -1,0 +1,331 @@
+package com.knotit.app.data.repository
+
+import com.knotit.app.data.local.CompressedPhotoResult
+import com.knotit.app.data.local.EventEntity
+import com.knotit.app.data.local.KnotDatabase
+import com.knotit.app.data.local.KnotLogEntity
+import com.knotit.app.data.local.KnotPhotoEntity
+import com.knotit.app.data.local.SyncStatus
+import com.knotit.app.data.local.UserPreferencesRepository
+import com.knotit.app.domain.CadenceType
+import com.knotit.app.domain.ColorAllocator
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+class KnotRepository(
+    private val database: KnotDatabase,
+    private val preferencesRepository: UserPreferencesRepository
+) {
+    private val eventDao = database.eventDao()
+    private val logDao = database.knotLogDao()
+    private val photoDao = database.knotPhotoDao()
+
+    companion object {
+        const val MAX_NOTE_LENGTH = 500
+        const val MAX_PHOTOS_PER_LOG = 3
+        private val LOCAL_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+        fun formatLocalDate(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+            return Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate().format(LOCAL_DATE_FORMATTER)
+        }
+    }
+
+    // ---- Reactive Flows ----
+
+    fun observeAllEvents(): Flow<List<EventEntity>> = eventDao.observeAllActiveEvents()
+
+    fun observeTopLevelEvents(): Flow<List<EventEntity>> = eventDao.observeTopLevelEvents()
+
+    fun observeChildEvents(parentId: String): Flow<List<EventEntity>> = eventDao.observeChildEvents(parentId)
+
+    fun observeAllLogs(): Flow<List<KnotLogEntity>> = logDao.observeAllActiveLogs()
+
+    fun observeLogsInDateRange(startDate: String, endDate: String): Flow<List<KnotLogEntity>> =
+        logDao.observeLogsInDateRange(startDate, endDate)
+
+    fun observeLogsForDate(localDate: String): Flow<List<KnotLogEntity>> =
+        logDao.observeLogsForDate(localDate)
+
+    fun observePendingTriageLogs(): Flow<List<KnotLogEntity>> = logDao.observePendingTriageLogs()
+
+    fun observeTotalActiveCount(): Flow<Int> = logDao.observeTotalActiveCount()
+
+    fun observePhotosForLog(logId: String): Flow<List<KnotPhotoEntity>> =
+        photoDao.observePhotosForLog(logId)
+
+    fun observeAllActivePhotos(): Flow<List<KnotPhotoEntity>> = photoDao.observeAllActivePhotos()
+
+    // ---- One-shot Reads ----
+
+    suspend fun getEventById(eventId: String): EventEntity? = eventDao.getById(eventId)
+
+    suspend fun getAllActiveEvents(): List<EventEntity> = eventDao.getAllActiveEvents()
+
+    suspend fun getChildEvents(parentId: String): List<EventEntity> = eventDao.getChildEvents(parentId)
+
+    suspend fun getLogById(logId: String): KnotLogEntity? = logDao.getById(logId)
+
+    suspend fun getAllActiveLogs(): List<KnotLogEntity> = logDao.getAllActiveLogs()
+
+    suspend fun getLogsInDateRange(startDate: String, endDate: String): List<KnotLogEntity> =
+        logDao.getLogsInDateRange(startDate, endDate)
+
+    suspend fun getPhotosForLog(logId: String): List<KnotPhotoEntity> = photoDao.getPhotosForLog(logId)
+
+    // ---- Event Management ----
+
+    suspend fun createEvent(
+        name: String,
+        parentId: String? = null,
+        colorKey: String? = null,
+        cadenceType: CadenceType = if (parentId != null) CadenceType.INHERIT else CadenceType.CONTINUOUS,
+        thresholdDays: Int? = null,
+        anchorDate: String? = null,
+        remindAdvanceDays: Int = 0,
+        reminderEnabled: Boolean = false
+    ): EventEntity {
+        val now = System.currentTimeMillis()
+        val userId = preferencesRepository.getPreferences().signedInUserId
+        val activeEvents = eventDao.getAllActiveEvents()
+        val resolvedColor = colorKey?.takeIf { it.isNotBlank() }
+            ?: ColorAllocator.allocateNext(activeEvents.map { it.colorKey })
+        val nextSortOrder = if (parentId == null) {
+            eventDao.getMaxTopLevelSortOrder() + 1
+        } else {
+            eventDao.getMaxChildSortOrder(parentId) + 1
+        }
+
+        val entity = EventEntity(
+            id = UUID.randomUUID().toString(),
+            userId = userId,
+            parentId = parentId,
+            name = name.trim(),
+            colorKey = resolvedColor,
+            cadenceType = cadenceType.wireValue,
+            thresholdDays = thresholdDays,
+            anchorDate = anchorDate?.takeIf { it.isNotBlank() },
+            remindAdvanceDays = remindAdvanceDays.coerceAtLeast(0),
+            reminderEnabled = reminderEnabled,
+            sortOrder = nextSortOrder,
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+            syncStatus = SyncStatus.PENDING
+        )
+        eventDao.upsert(entity)
+        return entity
+    }
+
+    suspend fun updateEvent(event: EventEntity): EventEntity {
+        val now = System.currentTimeMillis()
+        val updated = event.copy(
+            name = event.name.trim(),
+            updatedAt = now,
+            syncStatus = SyncStatus.PENDING
+        )
+        eventDao.upsert(updated)
+        return updated
+    }
+
+    suspend fun reorderEvents(orderedIds: List<String>) {
+        val now = System.currentTimeMillis()
+        orderedIds.forEachIndexed { index, id ->
+            eventDao.updateSortOrder(
+                id = id,
+                sortOrder = index,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING
+            )
+        }
+    }
+
+    suspend fun deleteEvent(eventId: String) {
+        val now = System.currentTimeMillis()
+        val childIds = eventDao.getChildEvents(eventId).map { it.id }
+        val allEventIds = listOf(eventId) + childIds
+        logDao.markDeletedByEventIds(allEventIds, deletedAt = now, syncStatus = SyncStatus.PENDING)
+        eventDao.markDeletedWithChildren(eventId, deletedAt = now, syncStatus = SyncStatus.PENDING)
+    }
+
+    // ---- Knot Logging, Editing & 3s Undo ----
+
+    /**
+     * Quick-ties a knot on the given event and returns the new logId (for 3s undo / detail edit).
+     */
+    suspend fun quickTieKnot(
+        eventId: String,
+        occurredAt: Long = System.currentTimeMillis(),
+        localDate: String? = null,
+        endedAt: Long? = null,
+        note: String = "",
+        pendingSubSelection: Boolean = false
+    ): String {
+        val now = System.currentTimeMillis()
+        val userId = preferencesRepository.getPreferences().signedInUserId
+        val resolvedDate = localDate?.takeIf { it.length == 10 } ?: formatLocalDate(occurredAt)
+        val safeEndedAt = endedAt?.takeIf { it >= occurredAt }
+        val logId = UUID.randomUUID().toString()
+
+        val log = KnotLogEntity(
+            id = logId,
+            userId = userId,
+            eventId = eventId,
+            occurredAt = occurredAt,
+            endedAt = safeEndedAt,
+            localDate = resolvedDate,
+            pendingSubSelection = pendingSubSelection,
+            note = note.take(MAX_NOTE_LENGTH),
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+            syncStatus = SyncStatus.PENDING
+        )
+        logDao.upsert(log)
+        return logId
+    }
+
+    /**
+     * Widget quick-tie: automatically sets `pendingSubSelection = true` when the target event
+     * is a top-level parent event that has one or more active child events.
+     */
+    suspend fun widgetQuickTie(
+        eventId: String,
+        occurredAt: Long = System.currentTimeMillis()
+    ): String {
+        val target = eventDao.getById(eventId)
+        val isParentWithChildren = target != null &&
+            target.parentId == null &&
+            eventDao.countActiveChildren(target.id) > 0
+
+        return quickTieKnot(
+            eventId = eventId,
+            occurredAt = occurredAt,
+            pendingSubSelection = isParentWithChildren
+        )
+    }
+
+    /**
+     * Resolves a pending widget knot by assigning it to the chosen sub-event (or keeping parent)
+     * and clearing `pendingSubSelection`.
+     */
+    suspend fun resolvePendingSubSelection(logId: String, chosenEventId: String) {
+        val existing = logDao.getById(logId) ?: return
+        val now = System.currentTimeMillis()
+        logDao.upsert(
+            existing.copy(
+                eventId = chosenEventId,
+                pendingSubSelection = false,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING
+            )
+        )
+    }
+
+    /**
+     * Updates log details (sub-event, date/occurredAt/endedAt, note, clearing pendingSubSelection).
+     */
+    suspend fun updateLogDetails(
+        logId: String,
+        eventId: String? = null,
+        occurredAt: Long? = null,
+        endedAt: Long? = null,
+        clearEndedAt: Boolean = false,
+        localDate: String? = null,
+        note: String? = null,
+        clearPendingSubSelection: Boolean = false
+    ): KnotLogEntity? {
+        val existing = logDao.getById(logId) ?: return null
+        val now = System.currentTimeMillis()
+        val newOccurredAt = occurredAt ?: existing.occurredAt
+        val newEndedAt = when {
+            clearEndedAt -> null
+            endedAt != null -> endedAt.takeIf { it >= newOccurredAt }
+            else -> existing.endedAt?.takeIf { it >= newOccurredAt }
+        }
+        val newLocalDate = when {
+            !localDate.isNullOrBlank() -> localDate
+            occurredAt != null -> formatLocalDate(newOccurredAt)
+            else -> existing.localDate
+        }
+        val newPending = if (clearPendingSubSelection || (eventId != null && eventId != existing.eventId)) {
+            false
+        } else {
+            existing.pendingSubSelection
+        }
+
+        val updated = existing.copy(
+            eventId = eventId ?: existing.eventId,
+            occurredAt = newOccurredAt,
+            endedAt = newEndedAt,
+            localDate = newLocalDate,
+            pendingSubSelection = newPending,
+            note = note?.take(MAX_NOTE_LENGTH) ?: existing.note,
+            updatedAt = now,
+            syncStatus = SyncStatus.PENDING
+        )
+        logDao.upsert(updated)
+        return updated
+    }
+
+    suspend fun addPhotoToLog(logId: String, compressed: CompressedPhotoResult): KnotPhotoEntity? {
+        val existingPhotos = photoDao.getPhotosForLog(logId)
+        if (existingPhotos.size >= MAX_PHOTOS_PER_LOG) return null
+
+        val now = System.currentTimeMillis()
+        val userId = preferencesRepository.getPreferences().signedInUserId
+        val nextSortOrder = (existingPhotos.maxOfOrNull { it.sortOrder } ?: -1) + 1
+
+        val photo = KnotPhotoEntity(
+            id = compressed.id,
+            userId = userId,
+            logId = logId,
+            localUri = compressed.localUri,
+            remotePath = userId?.let { "$it/$logId/${compressed.id}.webp" } ?: "",
+            sizeBytes = compressed.sizeBytes,
+            width = compressed.width,
+            height = compressed.height,
+            sortOrder = nextSortOrder.coerceAtMost(MAX_PHOTOS_PER_LOG - 1),
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+            syncStatus = SyncStatus.PENDING
+        )
+        photoDao.upsert(photo)
+        return photo
+    }
+
+    suspend fun removePhoto(photoId: String) {
+        val now = System.currentTimeMillis()
+        photoDao.markDeleted(photoId, deletedAt = now, syncStatus = SyncStatus.PENDING)
+    }
+
+    /**
+     * Soft-deletes (unties) a knot and its photos. Returns the `deletedAt` timestamp
+     * so [restoreKnot] can losslessly undo both log and photos within the 3-second window.
+     */
+    suspend fun untieKnot(logId: String): Long {
+        val deletedAt = System.currentTimeMillis()
+        logDao.markDeleted(logId, deletedAt = deletedAt, syncStatus = SyncStatus.PENDING)
+        photoDao.markDeletedByLogId(logId, deletedAt = deletedAt, syncStatus = SyncStatus.PENDING)
+        return deletedAt
+    }
+
+    /**
+     * Restores a soft-deleted knot (and its photos if [deletedAt] is provided) within the 3s undo window.
+     */
+    suspend fun restoreKnot(logId: String, deletedAt: Long? = null) {
+        val now = System.currentTimeMillis()
+        logDao.restoreLog(logId, updatedAt = now, syncStatus = SyncStatus.PENDING)
+        if (deletedAt != null) {
+            photoDao.restoreByLogId(
+                logId = logId,
+                deletedAt = deletedAt,
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING
+            )
+        }
+    }
+}

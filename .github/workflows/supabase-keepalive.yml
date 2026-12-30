@@ -1,0 +1,22 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Run every 5 days at 03:00 UTC to prevent Supabase Free Plan 7-day inactivity pause
+    - cron: "0 3 */5 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send HEAD health check to Supabase
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pzjnfyimeexvveehqxgs.supabase.co' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$SUPABASE_ANON_KEY" ]; then
+            curl -fsSI -H "apikey: ${SUPABASE_ANON_KEY}" "${SUPABASE_URL}/rest/v1/"
+          else
+            curl -fsSI "${SUPABASE_URL}/auth/v1/health"
+          fi
