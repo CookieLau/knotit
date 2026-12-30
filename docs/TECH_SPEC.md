@@ -1,4 +1,4 @@
-# 结绳记（Knot It）技术架构与工程规范（Tech Spec v1.0）
+# 结绳记（Knot It）技术架构与工程规范（Tech Spec v1.2 · 开发交接定稿）
 
 ---
 
@@ -32,7 +32,7 @@
    - **首页渐变头部**：外层背景 `Box` **不加** `statusBarsPadding()`（让暖色渐变与绳结暗纹直接通铺到屏幕最顶端状态栏背后），仅对内部的欢迎语文案容器添加 `Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))`（同时避开状态栏与异形屏挖孔 `displayCutout`）。
    - **日历页与我的页顶栏**：顶栏背景通铺，标题与右上角 `周/月/年` 切换控件应用 `Modifier.statusBarsPadding().displayCutoutPadding()`。
    - **底部三栏导航栏（Bottom Bar）**：导航栏容器背景延伸至屏幕最底端，内部图标与文字行应用 `Modifier.navigationBarsPadding()`，兼容全面屏手势小白条（Gesture Navigation）与传统三键导航（3-Button Navigation）。
-   - **记录抽屉（ModalBottomSheet）**：统一显式设置 `Modifier.navigationBarsPadding().imePadding()`，保证输入过敏症状或备注弹起软键盘时，输入框与保存按钮平稳托起，绝不溢出或被键盘遮盖。
+   - **记录与流水抽屉（ModalBottomSheet）**：统一显式设置 `Modifier.navigationBarsPadding().imePadding()`，不设顶部关闭按钮（遵循点击遮罩 Scrim 或下滑手势自动保存并关闭的平台惯例），保证输入备注弹起软键盘时输入区平稳托起，绝不溢出或被键盘遮盖。
 
 ---
 
@@ -73,12 +73,14 @@ erDiagram
         uuid id PK
         uuid user_id
         uuid event_id FK "指向直接打结的一级或二级事件"
-        timestamp occurred_at "实际发生精确时间（支持历史补结）"
+        timestamp occurred_at "发生/开始精确时间（支持历史补结）"
+        timestamp ended_at "可选结束精确时间（null 表示单时间点记录）"
         string local_date "发生日历日期 YYYY-MM-DD（按打结时本地时区固化，防跨时区漂移）"
+        boolean pending_sub_selection "桌面组件对含子项一级大类快捷系结时为 true，进 App 选定二级后置 false"
         string note "可选文字说明（<=500字）"
         timestamp created_at
         timestamp updated_at
-        timestamp deleted_at "解结软删除时间"
+        timestamp deleted_at "解结软删除时间（3秒撤销期内可恢复）"
     }
 
     KNOT_PHOTOS {
@@ -152,7 +154,9 @@ create table public.knot_logs (
     user_id uuid not null references auth.users(id) on delete cascade,
     event_id uuid not null references public.events(id) on delete cascade,
     occurred_at timestamptz not null,
+    ended_at timestamptz check (ended_at is null or ended_at >= occurred_at),
     local_date char(10) not null,
+    pending_sub_selection boolean not null default false,
     note text not null default '',
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
@@ -160,6 +164,8 @@ create table public.knot_logs (
 );
 create index idx_knot_logs_user_updated on public.knot_logs(user_id, updated_at);
 create index idx_knot_logs_user_date on public.knot_logs(user_id, local_date);
+create index idx_knot_logs_pending_triage on public.knot_logs(user_id)
+    where pending_sub_selection = true and deleted_at is null;
 alter table public.knot_logs enable row level security;
 
 create policy "Users manage own knot_logs"
@@ -242,4 +248,4 @@ create policy "Users access own folder in knot-photos"
   - `photos/` 目录：打包全部本地 `.webp` 图像文件。
   - *导入逻辑*：校验 `manifest.json` 后按 UUID 执行幂等合并（已存在且 `updated_at` 更新的记录保留较新版本），并将照片复制回 `filesDir/photos/`。
 - **可读表格 `knotit_records_YYYYMMDD.csv`**：
-  - 带 UTF-8 BOM 头（兼容 Excel/WPS 直接打开不乱码），字段列：`日期,时间,一级事件,二级事件,节律类型,文字说明,含图片数量`。
+  - 带 UTF-8 BOM 头（兼容 Excel/WPS 直接打开不乱码），字段列：`日期,开始时间,结束时间,一级事件,二级事件,待归类状态,节律类型,文字说明,含图片数量`。

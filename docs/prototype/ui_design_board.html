@@ -467,17 +467,15 @@
       overflow: hidden;
     }
 
-    /* Tree-Stem Nested Sub-events (clear parent -> child unfolding from Category!) */
+    /* Soft borderless tonal indentation (hard tree lines removed; native UI refinement noted in Design System) */
     .home-sub-tree {
-      margin-top: 12px;
-      margin-left: 4px;
-      padding: 8px 10px 8px 14px;
-      border-radius: 0 14px 14px 0;
+      margin-top: 10px;
+      padding: 6px 10px 6px 14px;
+      border-radius: 14px;
       background: var(--surface-inset);
-      border-left: 2.5px solid var(--cat-stem-color, var(--c-01));
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .sub-tree-row {
@@ -485,17 +483,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 5px 4px 5px 6px;
-    }
-    .sub-tree-row::before {
-      content: "";
-      position: absolute;
-      left: -14px;
-      top: 50%;
-      width: 10px;
-      height: 1.5px;
-      background: var(--cat-stem-color, var(--c-01));
-      opacity: 0.45;
+      padding: 5px 4px;
     }
 
     .sub-left {
@@ -604,22 +592,14 @@
       font-weight: 600;
     }
 
-    /* Stem-Connected Sub-Tray unfolding from beneath the active parent pill! */
+    /* Soft borderless sub-filter strip (hard colored border removed; native UI refinement noted in Design System) */
     .connected-sub-tray-outer {
       position: relative;
-      margin-top: 9px;
+      margin-top: 7px;
     }
 
     .sub-tray-pointer {
-      position: absolute;
-      top: -6px;
-      width: 12px;
-      height: 12px;
-      background: var(--surface-inset);
-      border-top: 1.5px solid var(--active-cat-color, var(--c-01));
-      border-left: 1.5px solid var(--active-cat-color, var(--c-01));
-      transform: translateX(-50%) rotate(45deg);
-      transition: left 0.2s ease;
+      display: none;
     }
 
     .connected-sub-tray {
@@ -627,11 +607,9 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 8px 14px;
+      padding: 7px 13px;
       border-radius: 13px;
       background: var(--surface-inset);
-      border-left: 3px solid var(--active-cat-color, var(--c-01));
-      border-top: 1.5px solid var(--active-cat-color, var(--c-01));
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -854,7 +832,7 @@
       transform-origin: left center;
     }
     .toast-countdown-bar.running {
-      animation: threadShrink 4.5s linear forwards;
+      animation: threadShrink 3s linear forwards;
     }
 
     .sheet-backdrop {
@@ -1344,9 +1322,15 @@
 
                 <div class="time-picker-drawer" id="time-picker-drawer">
                   <div class="sub-accordion-inner">
-                    <div style="display:flex;gap:8px;padding-top:2px;">
-                      <input type="date" class="quiet-note-input" style="padding:7px 10px;font-size:12px;" id="detail-date-input" value="2026-12-31" aria-label="日期" />
-                      <input type="time" class="quiet-note-input" style="padding:7px 10px;font-size:12px;" id="detail-time-input" value="09:42" aria-label="时间" />
+                    <div style="display:flex;flex-direction:column;gap:6px;padding-top:2px;">
+                      <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="date" class="quiet-note-input" style="padding:7px 10px;font-size:12px;" id="detail-date-input" value="2026-12-31" aria-label="日期" />
+                        <input type="time" class="quiet-note-input" style="padding:7px 10px;font-size:12px;" id="detail-time-input" value="09:42" aria-label="开始时间" />
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="quiet-time-chip" style="margin:0;padding:4px 10px;" id="toggle-endtime-btn">+ 结束时间 (可选)</button>
+                        <input type="time" class="quiet-note-input" style="padding:6px 10px;font-size:12px;flex:1;" id="detail-endtime-input" value="" aria-label="结束时间" hidden />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1497,7 +1481,18 @@
               <div class="gesture-pill-bar"><div class="gesture-pill"></div></div>
             </div>
 
-            <!-- Convention Day Logs Sheet: ZERO Close Button, tap backdrop scrim to dismiss! -->
+            <!-- Symmetric 3s Unknot Undo Floating Slip inside Month Calendar Phone -->
+            <div class="progressive-toast" id="month-unknot-toast" role="status" aria-live="polite">
+              <div class="toast-content">
+                <span id="unknot-toast-label">已解开一结</span>
+                <button type="button" class="toast-more-btn" id="unknot-undo-btn">撤销</button>
+              </div>
+              <div class="toast-countdown-track">
+                <div class="toast-countdown-bar" id="unknot-countdown-bar"></div>
+              </div>
+            </div>
+
+            <!-- Convention Day Logs Sheet: ZERO Close Button, tap row to edit, tap backdrop scrim to dismiss! -->
             <div class="sheet-backdrop" id="day-sheet-backdrop">
               <div class="bottom-sheet">
                 <button type="button" class="sheet-handle-btn" id="handle-close-day" aria-label="收起">
@@ -1961,6 +1956,14 @@
         }
 
         if (logs.length === 1) {
+          if (logs[0].pendingSub) {
+            return `
+              <g transform="translate(${cx}, ${cy}) scale(${s})"><g${animClass}>
+                <circle cx="0" cy="0" r="5.6" fill="${halo}" stroke="var(--c-01)" stroke-width="1.8" stroke-dasharray="2.4 2"/>
+                <circle cx="0" cy="0" r="2.1" fill="var(--rope-base)"/>
+              </g></g>
+            `;
+          }
           const c1 = colorVar(logs[0].colorKey);
           return `
             <g transform="translate(${cx}, ${cy}) scale(${s})"><g${animClass}>
@@ -2167,7 +2170,34 @@
         const heroTextEl = document.getElementById("home-hero-text");
         const heroActEl = document.getElementById("home-hero-action");
 
-        if (state.catLitterDaysSince >= 30) {
+        /* P0 Highest Priority: Pending Widget Sub-event Triage! */
+        const fitnessCat = state.categories[0];
+        let pendingEntry = null;
+        Object.keys(fitnessCat.decLogs).forEach((dKey) => {
+          (fitnessCat.decLogs[dKey] || []).forEach((item) => {
+            if (item.pendingSub) pendingEntry = item;
+          });
+        });
+
+        if (pendingEntry) {
+          heroTextEl.innerHTML = `刚才在桌面为「健身」系了一结，属于哪一项？`;
+          heroActEl.innerHTML = `
+            <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:11px;position:relative;">
+              ${fitnessCat.subs.map((s) => `
+                <button type="button" class="single-tie-btn" data-triage-sub="${s.id}:${s.colorKey}">${s.name}</button>
+              `).join("")}
+            </div>
+          `;
+          heroActEl.querySelectorAll("[data-triage-sub]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const [subId, cKey] = btn.getAttribute("data-triage-sub").split(":");
+              pendingEntry.sub = subId;
+              pendingEntry.colorKey = cKey;
+              pendingEntry.pendingSub = false;
+              renderAll();
+            });
+          });
+        } else if (state.catLitterDaysSince >= 30) {
           heroTextEl.innerHTML = `距离上一次换猫砂已经 <span class="accent-num">${state.catLitterDaysSince}</span> 天了。`;
           heroActEl.innerHTML = `<button type="button" class="hero-inline-action" id="hero-tie-litter-btn">系上一结</button>`;
         } else {
@@ -2521,17 +2551,23 @@
         }).join("");
       }
 
-      /* ---------- PROGRESSIVE LOGGING & CONVENTION SCRIM DISMISSAL ---------- */
+      /* ---------- PROGRESSIVE LOGGING, OPTIONAL END TIME & SYMMETRIC 3s UNDO ---------- */
       let toastTimeoutId = null;
+      let unknotTimeoutId = null;
+      let lastUnknotted = null;
       const toastEl = document.getElementById("progressive-toast");
       const countdownBar = document.getElementById("toast-countdown-bar");
+      const unknotToastEl = document.getElementById("month-unknot-toast");
+      const unknotCountdownBar = document.getElementById("unknot-countdown-bar");
       const detailBackdrop = document.getElementById("detail-sheet-backdrop");
       const dayBackdrop = document.getElementById("day-sheet-backdrop");
       const timeDrawer = document.getElementById("time-picker-drawer");
+      const endTimeInput = document.getElementById("detail-endtime-input");
+      const toggleEndTimeBtn = document.getElementById("toggle-endtime-btn");
       const morePhotoDrawer = document.getElementById("more-photo-drawer");
       const mockPhotoPreview = document.getElementById("mock-photo-preview");
 
-      function start45sFloatingSlip(label) {
+      function start3sFloatingSlip(label) {
         document.getElementById("toast-label-text").textContent = `已系一结 · ${label}`;
         countdownBar.classList.remove("running");
         void countdownBar.offsetWidth;
@@ -2541,19 +2577,46 @@
         clearTimeout(toastTimeoutId);
         toastTimeoutId = setTimeout(() => {
           toastEl.classList.remove("visible");
-        }, 4500);
+        }, 3000);
       }
 
-      function tieProgressiveKnot(catId, subId, colorKey, label, targetDay) {
+      function start3sUnknotSlip(label) {
+        document.getElementById("unknot-toast-label").textContent = `已解开一结 · ${label}`;
+        unknotCountdownBar.classList.remove("running");
+        void unknotCountdownBar.offsetWidth;
+        unknotCountdownBar.classList.add("running");
+        unknotToastEl.classList.add("visible");
+
+        clearTimeout(unknotTimeoutId);
+        unknotTimeoutId = setTimeout(() => {
+          unknotToastEl.classList.remove("visible");
+          lastUnknotted = null;
+        }, 3000);
+      }
+
+      document.getElementById("unknot-undo-btn").addEventListener("click", () => {
+        if (!lastUnknotted) return;
+        const { cat, day, entry, idx } = lastUnknotted;
+        if (!cat.decLogs[day]) cat.decLogs[day] = [];
+        cat.decLogs[day].splice(Math.min(idx, cat.decLogs[day].length), 0, entry);
+        lastUnknotted = null;
+        clearTimeout(unknotTimeoutId);
+        unknotToastEl.classList.remove("visible");
+        renderAll();
+      });
+
+      function tieProgressiveKnot(catId, subId, colorKey, label, targetDay, isPendingWidgetTap) {
         const cat = state.categories.find((c) => c.id === catId);
         if (!cat) return;
         const day = targetDay || 31;
         if (!cat.decLogs[day]) cat.decLogs[day] = [];
 
         const logRef = {
-          sub: subId === "_direct" ? (cat.subs[0] ? cat.subs[0].id : "_direct") : subId,
+          sub: isPendingWidgetTap ? "_pending" : (subId === "_direct" ? (cat.subs[0] ? cat.subs[0].id : "_direct") : subId),
           colorKey: colorKey,
+          pendingSub: Boolean(isPendingWidgetTap),
           time: "09:42",
+          endTime: "",
           note: "",
           hasPhoto: false
         };
@@ -2569,7 +2632,7 @@
 
         renderAll();
         state.popAnimateDay = null;
-        start45sFloatingSlip(label);
+        start3sFloatingSlip(isPendingWidgetTap ? `${label} (进首页可归类)` : label);
       }
 
       document.getElementById("toast-undo-btn").addEventListener("click", () => {
@@ -2588,18 +2651,16 @@
         renderAll();
       });
 
-      document.getElementById("toast-open-detail-btn").addEventListener("click", () => {
-        if (!state.justTiedRef) return;
-        clearTimeout(toastTimeoutId);
-        toastEl.classList.remove("visible");
-
-        const { day, logRef, label } = state.justTiedRef;
+      function openDetailEditorForRef(catId, day, logRef, label) {
+        state.justTiedRef = { catId, day, logRef, label, prevLitterDays: state.catLitterDaysSince };
         document.getElementById("detail-sheet-title").textContent = label;
         const dayStr = String(day).padStart(2, "0");
         document.getElementById("detail-date-input").value = `2026-12-${dayStr}`;
-        document.getElementById("detail-time-input").value = logRef.time;
-        document.getElementById("time-chip-text").textContent =
-          `${day === 31 ? "今天" : `12月${day}日`} · ${logRef.time}`;
+        document.getElementById("detail-time-input").value = logRef.time || "09:42";
+        endTimeInput.value = logRef.endTime || "";
+        endTimeInput.hidden = !logRef.endTime;
+        toggleEndTimeBtn.textContent = logRef.endTime ? "结束时间：" : "+ 结束时间 (可选)";
+        updateTimeChipPreview();
         document.getElementById("detail-note-input").value = logRef.note || "";
 
         timeDrawer.classList.remove("expanded");
@@ -2609,21 +2670,40 @@
         mockPhotoPreview.hidden = !logRef.hasPhoto;
 
         detailBackdrop.classList.add("open");
+      }
+
+      document.getElementById("toast-open-detail-btn").addEventListener("click", () => {
+        if (!state.justTiedRef) return;
+        clearTimeout(toastTimeoutId);
+        toastEl.classList.remove("visible");
+        const { catId, day, logRef, label } = state.justTiedRef;
+        openDetailEditorForRef(catId, day, logRef, label);
       });
 
       document.getElementById("toggle-time-edit").addEventListener("click", () => {
         timeDrawer.classList.toggle("expanded");
       });
 
+      toggleEndTimeBtn.addEventListener("click", () => {
+        const willShow = endTimeInput.hidden;
+        endTimeInput.hidden = !willShow;
+        if (willShow && !endTimeInput.value) endTimeInput.value = "10:45";
+        if (!willShow) endTimeInput.value = "";
+        toggleEndTimeBtn.textContent = willShow ? "结束时间：" : "+ 结束时间 (可选)";
+        updateTimeChipPreview();
+      });
+
       function updateTimeChipPreview() {
         const dVal = document.getElementById("detail-date-input").value || "2026-12-31";
         const parsedDay = Math.max(1, Math.min(31, Number(dVal.split("-")[2]) || 31));
         const tVal = document.getElementById("detail-time-input").value || "09:42";
+        const endVal = (!endTimeInput.hidden && endTimeInput.value) ? ` – ${endTimeInput.value}` : "";
         document.getElementById("time-chip-text").textContent =
-          `${parsedDay === 31 ? "今天" : `12月${parsedDay}日`} · ${tVal}`;
+          `${parsedDay === 31 ? "今天" : `12月${parsedDay}日`} · ${tVal}${endVal}`;
       }
       document.getElementById("detail-date-input").addEventListener("change", updateTimeChipPreview);
       document.getElementById("detail-time-input").addEventListener("change", updateTimeChipPreview);
+      endTimeInput.addEventListener("change", updateTimeChipPreview);
 
       document.getElementById("toggle-more-photos").addEventListener("click", (e) => {
         const isOpen = morePhotoDrawer.classList.toggle("expanded");
@@ -2643,6 +2723,7 @@
           const dVal = document.getElementById("detail-date-input").value || "2026-12-31";
           const newDay = Math.max(1, Math.min(31, Number(dVal.split("-")[2]) || 31));
           logRef.time = document.getElementById("detail-time-input").value || "09:42";
+          logRef.endTime = (!endTimeInput.hidden && endTimeInput.value) ? endTimeInput.value : "";
           logRef.note = document.getElementById("detail-note-input").value.trim();
           logRef.hasPhoto = !mockPhotoPreview.hidden;
 
@@ -2679,26 +2760,41 @@
 
         listEl.innerHTML = logs.map((entry, idx) => {
           const subObj = cat.subs.find((s) => s.id === entry.sub);
-          const title = subObj ? subObj.name : cat.name;
+          const title = entry.pendingSub ? `${cat.name} (待归类)` : (subObj ? subObj.name : cat.name);
+          const timeDisplay = entry.endTime ? `${entry.time} – ${entry.endTime}` : entry.time;
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border-radius:15px;background:var(--bg-primary);">
-              <div style="display:flex;align-items:flex-start;gap:9px;">
+              <button type="button" data-edit-idx="${idx}" style="display:flex;align-items:flex-start;gap:9px;text-align:left;flex:1;">
                 <span class="color-bead" style="background:${colorVar(entry.colorKey)};margin-top:5px;"></span>
                 <div>
-                  <div style="font-size:13px;font-weight:600;">${entry.time} · ${title}</div>
+                  <div style="font-size:13px;font-weight:600;">${timeDisplay} · ${title} <span style="font-size:11px;color:var(--text-muted);font-weight:400;">编辑</span></div>
                   ${entry.note ? `<div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${entry.note}</div>` : ""}
                   ${entry.hasPhoto ? `<div style="font-size:11px;color:var(--c-02);margin-top:3px;font-weight:600;">含现场照片</div>` : ""}
                 </div>
-              </div>
+              </button>
               <button type="button" data-unknot-idx="${idx}" style="font-size:12px;color:var(--c-09);font-weight:600;padding:4px 8px;">解结</button>
             </div>
           `;
         }).join("");
 
+        /* Tap row in calendar day sheet to edit! */
+        listEl.querySelectorAll("[data-edit-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-edit-idx"));
+            const entry = cat.decLogs[day][idx];
+            const subObj = cat.subs.find((s) => s.id === entry.sub);
+            dayBackdrop.classList.remove("open");
+            openDetailEditorForRef(cat.id, day, entry, subObj ? subObj.name : cat.name);
+          });
+        });
+
+        /* Tap Unknot -> immediate removal + symmetric 3s countdown undo slip! */
         listEl.querySelectorAll("[data-unknot-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const idx = Number(btn.getAttribute("data-unknot-idx"));
-            cat.decLogs[day].splice(idx, 1);
+            const [removed] = cat.decLogs[day].splice(idx, 1);
+            const subObj = cat.subs.find((s) => s.id === removed.sub);
+            lastUnknotted = { cat, day, entry: removed, idx };
             if (cat.decLogs[day].length === 0) {
               delete cat.decLogs[day];
               dayBackdrop.classList.remove("open");
@@ -2706,6 +2802,7 @@
               openDaySheet(cat, day);
             }
             renderAll();
+            start3sUnknotSlip(subObj ? subObj.name : cat.name);
           });
         });
 
@@ -2827,7 +2924,8 @@
       });
 
       document.getElementById("widget-tie-fitness").addEventListener("click", () => {
-        tieProgressiveKnot("fitness", "chest", "01", "胸部训练");
+        /* Widget bound to Level-1 Category with sub-events ties a Pending/Undefined sub-event knot! */
+        tieProgressiveKnot("fitness", "_pending", "01", "健身", 31, true);
       });
 
       document.getElementById("toggle-photo-sync").addEventListener("click", (e) => {
