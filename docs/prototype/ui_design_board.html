@@ -1,0 +1,2464 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>结绳记 · Knot It — Figma 视觉规范画板与交互原型 v1.0</title>
+  <style>
+    /* Knot It Design System v1.0 — Token-driven Oriental Tactile Craft (宣纸晨光 / 烛光夜读) */
+    :root {
+      --bg-desk: #E5E0D3;
+      --bg-desk-grid: rgba(44, 42, 39, 0.06);
+      --bg-toolbar: rgba(250, 248, 242, 0.92);
+      --border-subtle: rgba(44, 42, 39, 0.09);
+      --border-strong: rgba(44, 42, 39, 0.18);
+
+      /* App Surface Tokens — 宣纸晨光 (Light Mode) */
+      --bg-primary: #F7F4EC;
+      --bg-hero-top: #ECE5D3;
+      --surface-card: #EFECE3;
+      --surface-card-hover: #EAE5D9;
+      --surface-sheet: #FAF8F2;
+      --surface-pill: rgba(44, 42, 39, 0.055);
+      --surface-nav: rgba(247, 244, 236, 0.94);
+
+      /* App Typography & Rope Tokens */
+      --text-primary: #2C2A27;
+      --text-secondary: #6E685F;
+      --text-muted: #A39C91;
+      --text-on-accent: #FAF8F2;
+      --rope-base: #C9BFB0;
+      --rope-highlight: #DFD7C8;
+      --rope-watermark: rgba(140, 109, 83, 0.11);
+
+      /* Phone Bezel & Shadows */
+      --bezel-outer: #322E2A;
+      --bezel-ring: #4A443E;
+      --shadow-frame: 0 22px 50px -14px rgba(44, 38, 30, 0.22), 0 4px 14px rgba(44, 38, 30, 0.08);
+      --shadow-sheet: 0 -10px 32px rgba(36, 30, 22, 0.14);
+
+      /* Wallpaper for Android Widget Showcase */
+      --wallpaper-a: #DDD5C4;
+      --wallpaper-b: #C8C0AE;
+
+      /* 12 Oriental Mineral & Botanical Event Palette — Light */
+      --c-01: #B5654D; /* 赭石 Ochre */
+      --c-02: #6B8E78; /* 竹青 Bamboo */
+      --c-03: #4E6E8E; /* 靛青 Indigo */
+      --c-04: #B85D6F; /* 胭脂 Rouge */
+      --c-05: #C49345; /* 姜黄 Turmeric */
+      --c-06: #96768A; /* 藕荷 Lotus */
+      --c-07: #8A9A64; /* 松花 Pine Pollen */
+      --c-08: #556178; /* 黛蓝 Dai Blue */
+      --c-09: #C46D5E; /* 珊瑚朱 Coral */
+      --c-10: #537A74; /* 苍绿 Cang Green */
+      --c-11: #8C6D53; /* 茶褐 Tea Brown */
+      --c-12: #A68B56; /* 秋香 Autumn */
+
+      --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "PMingLiU", Georgia, serif;
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg-desk: #161411;
+      --bg-desk-grid: rgba(234, 228, 215, 0.045);
+      --bg-toolbar: rgba(38, 34, 29, 0.92);
+      --border-subtle: rgba(234, 228, 215, 0.09);
+      --border-strong: rgba(234, 228, 215, 0.2);
+
+      /* App Surface Tokens — 烛光夜读 (Warm Dark Mode, NEVER #000000) */
+      --bg-primary: #221F1B;
+      --bg-hero-top: #2D2720;
+      --surface-card: #2C2823;
+      --surface-card-hover: #332E28;
+      --surface-sheet: #35302A;
+      --surface-pill: rgba(234, 228, 215, 0.075);
+      --surface-nav: rgba(34, 31, 27, 0.94);
+
+      --text-primary: #EAE4D7;
+      --text-secondary: #A39B8E;
+      --text-muted: #6E675D;
+      --text-on-accent: #221F1B;
+      --rope-base: #5C5347;
+      --rope-highlight: #736859;
+      --rope-watermark: rgba(217, 170, 91, 0.09);
+
+      --bezel-outer: #100E0C;
+      --bezel-ring: #3A342D;
+      --shadow-frame: 0 24px 56px -12px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.35);
+      --shadow-sheet: 0 -12px 36px rgba(0, 0, 0, 0.48);
+
+      --wallpaper-a: #29241E;
+      --wallpaper-b: #1D1A16;
+
+      /* 12 Oriental Mineral & Botanical Event Palette — Candlelight Dark */
+      --c-01: #CC7A62;
+      --c-02: #81A68E;
+      --c-03: #6889AA;
+      --c-04: #CF7486;
+      --c-05: #D9AA5B;
+      --c-06: #B08FA4;
+      --c-07: #A1B27A;
+      --c-08: #73819C;
+      --c-09: #DB8475;
+      --c-10: #6B968F;
+      --c-11: #A6866A;
+      --c-12: #BFA46E;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      overflow-x: clip;
+      background-color: var(--bg-desk);
+      background-image:
+        radial-gradient(var(--bg-desk-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--c-01);
+      outline-offset: 2px;
+    }
+
+    /* Top Figma Inspector Bar */
+    .inspector-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 24px;
+      background: var(--bg-toolbar);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .toolbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-pill);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .seg-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-sheet);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Main Board Container */
+    .board-container {
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .board-tip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      background: var(--surface-sheet);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .board-tip strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Artboard Grid */
+    .artboards-stage {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(356px, 1fr));
+      gap: 32px;
+      align-items: start;
+      justify-items: center;
+    }
+
+    .artboard-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 360px;
+      min-width: 0;
+    }
+
+    .artboard-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .artboard-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .artboard-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-pill);
+    }
+
+    /* Android Edge-to-Edge Phone Frame (360 x 750) */
+    .phone-frame {
+      position: relative;
+      width: 360px;
+      height: 750px;
+      border-radius: 44px;
+      padding: 10px;
+      background: var(--bezel-outer);
+      box-shadow: var(--shadow-frame), inset 0 0 0 1.5px var(--bezel-ring);
+      user-select: none;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 35px;
+      background: var(--bg-primary);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle Xuan Paper Noise Texture inside screen */
+    .paper-grain {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Android Transparent Status Bar (Edge-to-Edge verification) */
+    .status-bar {
+      position: relative;
+      z-index: 20;
+      height: 36px;
+      padding: 8px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .camera-cutout {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #141312;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Scrollable App Content */
+    .screen-body {
+      position: relative;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+    }
+    .screen-body::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Screen 1: Home Hero with Seamless Gradient & Linen Rope Watermark */
+    .home-hero {
+      position: relative;
+      margin-top: -36px; /* Bleeds seamlessly behind transparent status bar! */
+      padding: 52px 22px 26px;
+      background: linear-gradient(180deg, var(--bg-hero-top) 0%, var(--bg-hero-top) 58%, var(--bg-primary) 100%);
+      overflow: hidden;
+    }
+
+    .hero-watermark {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hero-greeting-eyebrow {
+      position: relative;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hero-headline {
+      position: relative;
+      font-family: var(--font-serif);
+      font-size: 20px;
+      line-height: 1.45;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow-wrap: break-word;
+    }
+
+    .hero-headline .accent-num {
+      color: var(--c-01);
+      font-variant-numeric: tabular-nums;
+      padding: 0 2px;
+    }
+
+    .hero-quick-btn {
+      position: relative;
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--c-05);
+      color: var(--text-on-accent);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .hero-quick-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Home Category Cards */
+    .category-list {
+      padding: 2px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cat-card {
+      border-radius: 20px;
+      background: var(--surface-card);
+      padding: 14px 15px;
+      transition: background-color 0.18s ease;
+    }
+
+    .cat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .cat-title-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .color-bead {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cat-name {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .cat-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tie-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface-sheet);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+      flex-shrink: 0;
+    }
+    .tie-btn:hover {
+      border-color: var(--border-strong);
+    }
+    .tie-btn:active {
+      transform: scale(0.94);
+    }
+
+    .mini-rope-box {
+      margin-top: 10px;
+    }
+
+    /* Sub-events Drawer inside Category Card */
+    .sub-events-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 13px;
+      background: var(--bg-primary);
+    }
+
+    .sub-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sub-name {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .sub-days {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-act-btn {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-card);
+      color: var(--text-primary);
+      transition: transform 0.14s ease;
+    }
+    .mini-act-btn.primary {
+      background: var(--text-primary);
+      color: var(--bg-primary);
+    }
+    .mini-act-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Bottom Navigation + Android Transparent Gesture Bar */
+    .bottom-chrome {
+      flex-shrink: 0;
+      background: var(--surface-nav);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 8px 18px 6px;
+      z-index: 20;
+    }
+
+    .bottom-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 0;
+      border-radius: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .nav-tab[aria-current="page"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .gesture-pill-bar {
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gesture-pill {
+      width: 104px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      opacity: 0.45;
+    }
+
+    /* BottomSheet Modal inside Phone Screen (3 Logging Modes & Day Detail Unknot) */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(24, 20, 16, 0.36);
+      display: flex;
+      align-items: flex-end;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      border-radius: 26px 26px 0 0;
+      background: var(--surface-sheet);
+      padding: 12px 18px 22px;
+      box-shadow: var(--shadow-sheet);
+      transform: translateY(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sheet-backdrop.open .bottom-sheet {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--rope-base);
+      margin: 0 auto 12px;
+    }
+
+    .sheet-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .sheet-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .mode-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      text-align: left;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 15px;
+      background: var(--surface-card);
+      transition: transform 0.14s ease;
+    }
+    .mode-option:active {
+      transform: scale(0.98);
+    }
+
+    .mode-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .mode-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .webp-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      background: var(--bg-primary);
+      color: var(--c-02);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Form inside Sheet */
+    .detail-form {
+      margin-top: 10px;
+      padding: 11px;
+      border-radius: 14px;
+      background: var(--bg-primary);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-sheet);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+    }
+
+    .photo-mock-strip {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .photo-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--c-06), var(--c-04));
+      color: #FAF8F2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      text-align: center;
+      padding: 4px;
+    }
+
+    .submit-knot-btn {
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--text-primary);
+      color: var(--bg-primary);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* Toast Snackbar inside Phone */
+    .phone-toast {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 72px;
+      z-index: 35;
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--text-primary);
+      color: var(--bg-primary);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .phone-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Calendar Screen Styles */
+    .cal-topbar {
+      padding: 6px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cal-screen-title {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .cat-pills-bar {
+      display: flex;
+      gap: 7px;
+      padding: 0 18px 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cat-pills-bar::-webkit-scrollbar { display: none; }
+
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--surface-card);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .cat-pill[aria-selected="true"] {
+      background: var(--text-primary);
+      color: var(--bg-primary);
+      font-weight: 600;
+    }
+
+    .sub-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 18px 10px;
+    }
+
+    .sub-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--surface-pill);
+      color: var(--text-secondary);
+    }
+    .sub-chip[aria-pressed="true"] {
+      background: var(--surface-card);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .month-card {
+      margin: 2px 14px 12px;
+      padding: 14px 8px 12px;
+      border-radius: 22px;
+      background: var(--surface-card);
+    }
+
+    .month-header-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 10px 10px;
+    }
+
+    .month-title {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .month-summary {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .weekday-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 10px 4px;
+    }
+
+    .knot-legend-strip {
+      margin: 0 14px 14px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--surface-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* Year View 3x4 Bead Matrix */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      padding: 4px 14px 16px;
+    }
+
+    .mini-month-box {
+      padding: 8px 7px;
+      border-radius: 14px;
+      background: var(--surface-card);
+    }
+
+    .mini-month-name {
+      font-family: var(--font-serif);
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text-primary);
+    }
+
+    .mini-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2px;
+    }
+
+    .year-bead {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 7px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
+    /* Widgets Showcase Wallpaper Canvas */
+    .widgets-wallpaper {
+      width: 360px;
+      min-height: 750px;
+      border-radius: 44px;
+      padding: 20px 16px;
+      background: linear-gradient(155deg, var(--wallpaper-a) 0%, var(--wallpaper-b) 100%);
+      box-shadow: var(--shadow-frame);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .widget-card {
+      border-radius: 24px;
+      background: var(--bg-primary);
+      padding: 15px 16px;
+      box-shadow: 0 10px 26px rgba(28, 23, 18, 0.12), inset 0 0 0 1px var(--border-subtle);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .widget-row-2col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 12px;
+    }
+
+    .suishi-tag {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 164px;
+    }
+
+    .suishi-days {
+      font-family: var(--font-serif);
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      margin-top: 10px;
+    }
+
+    .suishi-days span {
+      font-size: 14px;
+      font-weight: 400;
+      margin-left: 3px;
+      color: var(--text-secondary);
+    }
+
+    .seal-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-serif);
+      font-size: 12px;
+      font-weight: 600;
+      color: #FAF8F2;
+      transition: transform 0.15s ease;
+    }
+    .seal-btn:active {
+      transform: scale(0.91);
+    }
+
+    /* Profile & Settings List */
+    .settings-group {
+      margin: 0 16px 12px;
+      border-radius: 18px;
+      background: var(--surface-card);
+      padding: 6px 14px;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      font-size: 13px;
+    }
+    .setting-item + .setting-item {
+      border-top: 1px solid rgba(140, 125, 105, 0.08);
+    }
+
+    .toggle-pill {
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--rope-base);
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      transition: background-color 0.18s ease;
+    }
+    .toggle-pill[aria-checked="true"] {
+      background: var(--c-02);
+      justify-content: flex-end;
+    }
+    .toggle-knob {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FAF8F2;
+    }
+
+    /* Bottom Design Spec Sheet (Full Width) */
+    .spec-sheet {
+      margin-top: 36px;
+      padding: 24px 26px;
+      border-radius: 24px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 12px 32px rgba(28, 24, 18, 0.07);
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 28px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .spec-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .knot-anatomy-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .anatomy-box {
+      padding: 12px 8px;
+      border-radius: 16px;
+      background: var(--surface-card);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 9px;
+    }
+
+    .swatch-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-card);
+    }
+
+    .swatch-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .swatch-name {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .swatch-hex {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clickable-knot {
+      cursor: pointer;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Figma Inspector Toolbar -->
+  <header class="inspector-bar">
+    <div class="brand-cluster">
+      <h1 class="brand-title">结绳记 · Knot It</h1>
+      <span class="brand-sub">Figma 交互式视觉画板 &amp; 绳结几何规范 v1.0</span>
+    </div>
+
+    <div class="toolbar-controls">
+      <div class="seg-group" role="group" aria-label="主题切换">
+        <button type="button" class="seg-btn" id="btn-theme-light" aria-pressed="true">宣纸晨光 (浅色)</button>
+        <button type="button" class="seg-btn" id="btn-theme-dark" aria-pressed="false">烛光夜读 (暖暗)</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="每周起始日">
+        <button type="button" class="seg-btn" id="btn-week-mon" aria-pressed="true">周一开始</button>
+        <button type="button" class="seg-btn" id="btn-week-sun" aria-pressed="false">周日开始</button>
+      </div>
+
+      <div class="seg-group" role="group" aria-label="首页欢迎语叙事态">
+        <button type="button" class="seg-btn" data-hero="p1" aria-pressed="true">P1 到期提醒态</button>
+        <button type="button" class="seg-btn" data-hero="p2" aria-pressed="false">P2 平安里程碑</button>
+        <button type="button" class="seg-btn" data-hero="p3" aria-pressed="false">P3 日常温情态</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="board-container">
+    <div class="board-tip">
+      <div>
+        <strong>可交互原型提示：</strong>点击画板 01 的<strong>「系结」</strong>可体验三种记录抽屉（速记 / 文字补结 / WebP 图文）并实时打结；点击画板 02 月度蜿蜒绳上的<strong>任意彩色绳结</strong>可查看当日流水、附图与<strong>「解结」</strong>；点击画板 04 桌面小组件的<strong>「系」印章</strong>可直接桌面打卡。
+      </div>
+      <span>全面屏 Edge-to-Edge 验证：顶部透明状态栏 + 底部手势条零溢出</span>
+    </div>
+
+    <!-- 4 Phone / Showcase Artboards -->
+    <section class="artboards-stage">
+
+      <!-- ARTBOARD 01: HOME SCREEN -->
+      <div class="artboard-wrap">
+        <div class="artboard-label">
+          <span class="artboard-name">01 · 首页（二级展开 + 三种记录菜单）</span>
+          <span class="artboard-tag">无分割线渐变 + 绳结暗纹</span>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-screen" id="phone-home">
+            <div class="paper-grain"></div>
+
+            <div class="status-bar">
+              <span>09:41</span>
+              <div class="camera-cutout" title="挖孔摄像头安全区避让"></div>
+              <div class="status-icons">
+                <svg width="14" height="11" viewBox="0 0 14 11" fill="currentColor"><path d="M1 8h2v2H1V8zm4-2h2v4H5V6zm4-3h2v7H9V3zm4-2h1v9h-1V1z"/></svg>
+                <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0.7" y="1" width="14.6" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.5" width="10.5" height="5" rx="1" fill="currentColor"/><path d="M16.5 3.5v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+
+            <div class="screen-body">
+              <!-- Hero Header with Seamless Gradient & Linen Rope Watermark -->
+              <div class="home-hero">
+                <svg class="hero-watermark" viewBox="0 0 340 165" fill="none" preserveAspectRatio="none">
+                  <path d="M-20 42 C 65 24, 145 78, 235 48 C 285 31, 320 42, 360 36" stroke="var(--rope-watermark)" stroke-width="4.5" stroke-linecap="round"/>
+                  <path d="M-15 104 C 80 124, 165 76, 260 106 C 300 118, 330 110, 365 98" stroke="var(--rope-watermark)" stroke-width="3.2" stroke-linecap="round"/>
+                  <circle cx="136" cy="56" r="10" stroke="var(--rope-watermark)" stroke-width="3.2"/>
+                  <circle cx="147" cy="57" r="10" stroke="var(--rope-watermark)" stroke-width="3.2"/>
+                  <circle cx="226" cy="97" r="9" stroke="var(--rope-watermark)" stroke-width="2.8"/>
+                </svg>
+
+                <div class="hero-greeting-eyebrow">
+                  <span id="home-date-label">腊月廿二 · 星期三</span>
+                  <span>云同步已连接</span>
+                </div>
+                <div class="hero-headline" id="home-hero-text"></div>
+                <div id="home-hero-action"></div>
+              </div>
+
+              <!-- Primary Category Cards -->
+              <div class="category-list" id="home-category-list"></div>
+            </div>
+
+            <!-- Bottom Navigation -->
+            <div class="bottom-chrome">
+              <nav class="bottom-tabs" aria-label="主导航">
+                <button type="button" class="nav-tab" aria-current="page">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 9.5L10 3.5l7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="12.5" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>
+                  <span>首页</span>
+                </button>
+                <button type="button" class="nav-tab">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 6h14M6 3v3m8-3v3M4.5 9.5h11c1 0 1.5.7 1.5 1.5s-.5 1.5-1.5 1.5h-11c-1 0-1.5.7-1.5 1.5s.5 1.5 1.5 1.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <span>日历</span>
+                </button>
+                <button type="button" class="nav-tab">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 16.2c1.2-2.6 3.2-3.7 5.5-3.7s4.3 1.1 5.5 3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <span>我的</span>
+                </button>
+              </nav>
+              <div class="gesture-pill-bar"><div class="gesture-pill"></div></div>
+            </div>
+
+            <!-- 3-Mode Logging Bottom Sheet -->
+            <div class="sheet-backdrop" id="log-sheet-backdrop">
+              <div class="bottom-sheet">
+                <div class="sheet-handle"></div>
+                <div class="sheet-title-row">
+                  <span class="sheet-title" id="log-sheet-title">系结 · 胸部训练</span>
+                  <button type="button" class="mini-act-btn" id="close-log-sheet">关闭</button>
+                </div>
+
+                <div class="mode-cards">
+                  <button type="button" class="mode-option" id="mode-quick-btn">
+                    <div>
+                      <div class="mode-title">方式一 · 一键速记</div>
+                      <div class="mode-desc">以当前时间立即系下一结，无需补充文字</div>
+                    </div>
+                    <span class="webp-badge">0ms 即刻打结</span>
+                  </button>
+
+                  <button type="button" class="mode-option" id="mode-detail-toggle">
+                    <div>
+                      <div class="mode-title">方式二 · 文字详情与历史补结</div>
+                      <div class="mode-desc">记录具体时间、改选过去日期补结，并附简短说明</div>
+                    </div>
+                    <span class="webp-badge">支持补结</span>
+                  </button>
+
+                  <button type="button" class="mode-option" id="mode-photo-toggle">
+                    <div>
+                      <div class="mode-title">方式三 · 图文详情记录</div>
+                      <div class="mode-desc">附 1~3 张现场照片（过敏部位/留念），端侧强压后可选上云</div>
+                    </div>
+                    <span class="webp-badge">WebP &le;100KB</span>
+                  </button>
+                </div>
+
+                <div class="detail-form" id="log-detail-form" hidden>
+                  <div class="form-row">
+                    <input type="date" class="form-input" id="log-date-input" value="2026-12-31" aria-label="记录日期（支持补结）" />
+                    <input type="time" class="form-input" id="log-time-input" value="20:15" aria-label="具体时间" />
+                  </div>
+                  <input type="text" class="form-input" id="log-note-input" placeholder="补充说明（如：左手腕内侧红疹 / 卧推 70kg 4组）" />
+                  <div class="photo-mock-strip" id="log-photo-strip" hidden>
+                    <div class="photo-thumb">
+                      <span>现场照片 1</span>
+                      <strong>74 KB</strong>
+                    </div>
+                    <span style="font-size:11px;color:var(--text-secondary);">已自动缩放 1280px 并编码为 WebP (&le;100KB)</span>
+                  </div>
+                  <button type="button" class="submit-knot-btn" id="confirm-detail-knot">确认系结</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Toast inside Home Phone -->
+            <div class="phone-toast" id="home-toast">
+              <span id="home-toast-msg">已系上一结</span>
+              <button type="button" id="home-toast-undo" style="font-weight:700;text-decoration:underline;">撤销</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARTBOARD 02: CALENDAR — MONTH MEANDERING ROPE (SIGNATURE) -->
+      <div class="artboard-wrap">
+        <div class="artboard-label">
+          <span class="artboard-name">02 · 日历（月度列对齐回环蜿蜒长绳）</span>
+          <span class="artboard-tag">一绳到底 · 多彩三阶结</span>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-screen" id="phone-month">
+            <div class="paper-grain"></div>
+
+            <div class="status-bar">
+              <span>09:41</span>
+              <div class="camera-cutout"></div>
+              <div class="status-icons">
+                <svg width="14" height="11" viewBox="0 0 14 11" fill="currentColor"><path d="M1 8h2v2H1V8zm4-2h2v4H5V6zm4-3h2v7H9V3zm4-2h1v9h-1V1z"/></svg>
+                <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0.7" y="1" width="14.6" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.5" width="10.5" height="5" rx="1" fill="currentColor"/></svg>
+              </div>
+            </div>
+
+            <div class="screen-body">
+              <div class="cal-topbar">
+                <h2 class="cal-screen-title">岁时绳谱</h2>
+                <div class="seg-group" role="group" aria-label="日历时间维度切换">
+                  <button type="button" class="seg-btn cal-dim-btn" data-dim="week" aria-pressed="false">周</button>
+                  <button type="button" class="seg-btn cal-dim-btn" data-dim="month" aria-pressed="true">月</button>
+                  <button type="button" class="seg-btn cal-dim-btn" data-dim="year" aria-pressed="false">年</button>
+                </div>
+              </div>
+
+              <!-- Category Switcher Pills -->
+              <div class="cat-pills-bar" id="month-cat-pills" role="tablist"></div>
+
+              <!-- Sub-event Filter Chips -->
+              <div class="sub-filter-bar" id="month-sub-chips"></div>
+
+              <!-- Dynamic Calendar Container (defaults to Month Meandering Rope, can toggle Week/Year live!) -->
+              <div id="interactive-cal-stage"></div>
+
+              <div class="knot-legend-strip">
+                <span>点击绳结查看流水或<strong>解结</strong></span>
+                <span>1结:单平 · 2结:双钱 · 3+:盘长</span>
+              </div>
+            </div>
+
+            <div class="bottom-chrome">
+              <nav class="bottom-tabs" aria-label="主导航">
+                <button type="button" class="nav-tab">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 9.5L10 3.5l7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="12.5" r="3.2" stroke="currentColor" stroke-width="1.7"/></svg>
+                  <span>首页</span>
+                </button>
+                <button type="button" class="nav-tab" aria-current="page">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M3 6h14M6 3v3m8-3v3M4.5 9.5h11c1 0 1.5.7 1.5 1.5s-.5 1.5-1.5 1.5h-11c-1 0-1.5.7-1.5 1.5s.5 1.5 1.5 1.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <span>日历</span>
+                </button>
+                <button type="button" class="nav-tab">
+                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 16.2c1.2-2.6 3.2-3.7 5.5-3.7s4.3 1.1 5.5 3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <span>我的</span>
+                </button>
+              </nav>
+              <div class="gesture-pill-bar"><div class="gesture-pill"></div></div>
+            </div>
+
+            <!-- Day Knot Logs & Unknot Sheet -->
+            <div class="sheet-backdrop" id="day-sheet-backdrop">
+              <div class="bottom-sheet">
+                <div class="sheet-handle"></div>
+                <div class="sheet-title-row">
+                  <span class="sheet-title" id="day-sheet-title">12月18日 · 当日绳结流水</span>
+                  <button type="button" class="mini-act-btn" id="close-day-sheet">关闭</button>
+                </div>
+                <div id="day-logs-list" class="mode-cards"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARTBOARD 03: WEEK HORIZONTAL ROPES + YEAR BEAD MATRIX -->
+      <div class="artboard-wrap">
+        <div class="artboard-label">
+          <span class="artboard-name">03 · 日历（周横绳纵览 &amp; 年度珠印）</span>
+          <span class="artboard-tag">周视图平铺 + 年视图无绳珠印</span>
+        </div>
+
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="paper-grain"></div>
+
+            <div class="status-bar">
+              <span>09:41</span>
+              <div class="camera-cutout"></div>
+              <div class="status-icons">
+                <svg width="14" height="11" viewBox="0 0 14 11" fill="currentColor"><path d="M1 8h2v2H1V8zm4-2h2v4H5V6zm4-3h2v7H9V3zm4-2h1v9h-1V1z"/></svg>
+                <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0.7" y="1" width="14.6" height="8" rx="2" stroke="currentColor" stroke-width="1.2"/><rect x="2.2" y="2.5" width="10.5" height="5" rx="1" fill="currentColor"/></svg>
+              </div>
+            </div>
+
+            <div class="screen-body">
+              <!-- Upper Half Showcase: Week Multi-Category Horizontal Ropes -->
+              <div class="cal-topbar" style="padding-bottom:6px;">
+                <span class="cal-screen-title" style="font-size:16px;">周视图 · 全分类横绳纵览</span>
+                <span class="artboard-tag">12.28 – 01.03</span>
+              </div>
+              <div id="week-overview-box" style="padding:0 14px 10px;display:flex;flex-direction:column;gap:8px;"></div>
+
+              <!-- Lower Half Showcase: Year 12-Month Bead Seal Matrix -->
+              <div class="cal-topbar" style="padding-top:6px;padding-bottom:4px;">
+                <span class="cal-screen-title" style="font-size:16px;">年视图 · 温润珠印圆圈 (去绳索)</span>
+                <span class="artboard-tag">健身 · 214 结</span>
+              </div>
+              <div class="year-grid" id="year-matrix-box"></div>
+            </div>
+
+            <div class="bottom-chrome">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary);padding:2px 4px 4px;">
+                <span>珠印三阶色深：1次 40% · 2次 72% · 3+次 100%</span>
+                <span>点月份下钻月绳</span>
+              </div>
+              <div class="gesture-pill-bar"><div class="gesture-pill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARTBOARD 04: ANDROID WIDGETS & PROFILE SETTINGS -->
+      <div class="artboard-wrap">
+        <div class="artboard-label">
+          <span class="artboard-name">04 · 三款首发桌面 Widgets &amp; 同步设置</span>
+          <span class="artboard-tag">岁时签 · 七日横绳 · 旬月蜿蜒谱</span>
+        </div>
+
+        <div class="widgets-wallpaper">
+          <!-- Row 1: Suishi Tag (2x2) + Quick Profile Sync Card -->
+          <div class="widget-row-2col">
+            <!-- Widget 1: 岁时签 (2x2) -->
+            <div class="widget-card suishi-tag">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                <svg width="36" height="44" viewBox="0 0 36 44" id="widget-suishi-knot"></svg>
+                <span style="font-size:10px;color:var(--text-muted);">岁时签 2×2</span>
+              </div>
+              <div>
+                <div class="suishi-days" id="widget-cat-litter-days">30<span>天</span></div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">距上次 · 换猫砂</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+                <span id="widget-cat-litter-status" style="font-size:11px;color:var(--c-01);font-weight:600;">今日满 30 天</span>
+                <button type="button" class="seal-btn" id="widget-tie-litter" style="background:var(--c-05);" title="桌面一键系结">系</button>
+              </div>
+            </div>
+
+            <!-- Compact Settings & Privacy Sync Snapshot -->
+            <div class="widget-card" style="display:flex;flex-direction:column;justify-content:space-between;padding:13px;">
+              <div>
+                <div style="font-family:var(--font-serif);font-size:14px;font-weight:600;">我的 · 数据主权</div>
+                <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">Google 云同步 (RLS)</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:7px;margin:8px 0;">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;">
+                  <span>压缩图上云</span>
+                  <button type="button" class="toggle-pill" id="toggle-photo-sync" role="switch" aria-checked="true" aria-label="同步图文中的压缩照片">
+                    <span class="toggle-knob"></span>
+                  </button>
+                </div>
+                <div style="font-size:10px;color:var(--text-muted);">WebP &le;100KB · 1GB 约存 8000 张</div>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <span class="artboard-tag" style="font-size:10px;">ZIP 备份</span>
+                <span class="artboard-tag" style="font-size:10px;">CSV 就医表</span>
+                <span class="artboard-tag" style="font-size:10px;">GPL-3.0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Widget 2: 七日横绳 (4x2) -->
+          <div class="widget-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <div>
+                <span style="font-family:var(--font-serif);font-size:15px;font-weight:600;">健身</span>
+                <span style="font-size:11px;color:var(--text-secondary);margin-left:6px;" id="widget-week-sub">本周已系 5 结 · 连续 6 天</span>
+              </div>
+              <button type="button" class="seal-btn" id="widget-tie-fitness" style="background:var(--c-01);width:30px;height:30px;font-size:11px;" title="桌面一键系结">系</button>
+            </div>
+            <div id="widget-week-rope"></div>
+          </div>
+
+          <!-- Widget 3: 旬月蜿蜒谱 (4x3) -->
+          <div class="widget-card" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;">
+              <div style="display:flex;align-items:center;gap:7px;">
+                <span class="color-bead" style="background:var(--c-01);"></span>
+                <span style="font-family:var(--font-serif);font-size:15px;font-weight:600;">旬月蜿蜒谱 · 健身</span>
+              </div>
+              <span style="font-family:var(--font-serif);font-size:12px;color:var(--text-secondary);" id="widget-month-count">十二月 · 十九结</span>
+            </div>
+            <div id="widget-month-meander"></div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ARTBOARD 05: DESIGN SYSTEM & KNOT ANATOMY SPEC SHEET -->
+    <section class="spec-sheet" aria-label="绳结形制与东方传统色板规范">
+      <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;">
+        <h2 style="font-family:var(--font-serif);font-size:18px;font-weight:600;">05 · 绳结几何形制与 12 色东方草木矿物色板（随上方浅色/烛光主题实时切换色值）</h2>
+        <span style="font-size:12px;color:var(--text-secondary);">单日记录次数无上限 · 视觉呈现严格封顶三阶中国结</span>
+      </div>
+
+      <div class="spec-grid">
+        <div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">三阶中国结与今日锚点矢量拆解（Canvas Path 基准）</div>
+          <div class="knot-anatomy-row" id="knot-anatomy-showcase"></div>
+        </div>
+
+        <div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">12 色低饱和器物调色盘（新建事件自动分配最少使用色，支持手动更换）</div>
+          <div class="palette-grid" id="palette-swatches"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const PALETTE = [
+        { key: "01", name: "赭石", varName: "var(--c-01)", light: "#B5654D", dark: "#CC7A62", desc: "健身/力量" },
+        { key: "02", name: "竹青", varName: "var(--c-02)", light: "#6B8E78", dark: "#81A68E", desc: "有氧/草木" },
+        { key: "03", name: "靛青", varName: "var(--c-03)", light: "#4E6E8E", dark: "#6889AA", desc: "练腿/阅读" },
+        { key: "04", name: "胭脂", varName: "var(--c-04)", light: "#B85D6F", dark: "#CF7486", desc: "伴侣/纪念" },
+        { key: "05", name: "姜黄", varName: "var(--c-05)", light: "#C49345", dark: "#D9AA5B", desc: "宠物/猫砂" },
+        { key: "06", name: "藕荷", varName: "var(--c-06)", light: "#96768A", dark: "#B08FA4", desc: "皮肤过敏" },
+        { key: "07", name: "松花", varName: "var(--c-07)", light: "#8A9A64", dark: "#A1B27A", desc: "床单/家务" },
+        { key: "08", name: "黛蓝", varName: "var(--c-08)", light: "#556178", dark: "#73819C", desc: "冥想/睡眠" },
+        { key: "09", name: "珊瑚朱", varName: "var(--c-09)", light: "#C46D5E", dark: "#DB8475", desc: "感冒/偏头痛" },
+        { key: "10", name: "苍绿", varName: "var(--c-10)", light: "#537A74", dark: "#6B968F", desc: "徒步/游泳" },
+        { key: "11", name: "茶褐", varName: "var(--c-11)", light: "#8C6D53", dark: "#A6866A", desc: "茶道/器物" },
+        { key: "12", name: "秋香", varName: "var(--c-12)", light: "#A68B56", dark: "#BFA46E", desc: "写作/复盘" }
+      ];
+
+      function colorVar(key) {
+        return `var(--c-${key})`;
+      }
+
+      const state = {
+        theme: "light",
+        weekStartsOnMonday: true,
+        heroMode: "p1",
+        calDimension: "month",
+        selectedCalCategory: "fitness",
+        selectedSubFilter: "all",
+        expandedHomeCat: "fitness",
+        catLitterDaysSince: 30,
+        activeLogTarget: null,
+        lastAddedLog: null,
+
+        categories: [
+          {
+            id: "fitness",
+            name: "健身",
+            colorKey: "01",
+            cadenceLabel: "持续养成 · 断 2 天提醒",
+            summary: "已连续系结 6 天 · 本月 19 结",
+            subs: [
+              { id: "chest", name: "胸部训练", colorKey: "01", lastText: "距上次 2 天" },
+              { id: "legs", name: "腿部训练", colorKey: "03", lastText: "距上次 1 天" },
+              { id: "cardio", name: "有氧跑步", colorKey: "02", lastText: "今日已系结" }
+            ],
+            /* December 2026 logs (day 1..31 -> array of entries) */
+            decLogs: {
+              1: [{ sub: "chest", colorKey: "01", time: "19:20", note: "平板卧推 + 上斜哑铃" }],
+              2: [{ sub: "cardio", colorKey: "02", time: "07:30", note: "晨跑 5 公里" }],
+              4: [
+                { sub: "legs", colorKey: "03", time: "18:40", note: "深蹲 5×5" },
+                { sub: "cardio", colorKey: "02", time: "19:35", note: "坡度快走 25 分钟" }
+              ],
+              6: [{ sub: "chest", colorKey: "01", time: "16:10", note: "状态轻松" }],
+              8: [{ sub: "cardio", colorKey: "02", time: "07:45", note: "户外慢跑" }],
+              9: [{ sub: "legs", colorKey: "03", time: "19:00", note: "罗马尼亚硬拉" }],
+              11: [
+                { sub: "chest", colorKey: "01", time: "18:30", note: "胸部力量循环" },
+                { sub: "cardio", colorKey: "02", time: "19:20", note: "划船机 20 分钟" }
+              ],
+              13: [{ sub: "cardio", colorKey: "02", time: "10:15", note: "周末骑行" }],
+              15: [{ sub: "legs", colorKey: "03", time: "19:10", note: "腿举 + 箭步蹲" }],
+              18: [
+                { sub: "cardio", colorKey: "02", time: "07:30", note: "空腹有氧 30 分钟" },
+                { sub: "chest", colorKey: "01", time: "19:05", note: "哑铃卧推突破重量", photo: "76 KB · WebP" },
+                { sub: "legs", colorKey: "03", time: "19:50", note: "核心与拉伸收尾" },
+                { sub: "cardio", colorKey: "02", time: "21:10", note: "晚间散步放松" }
+              ],
+              20: [{ sub: "cardio", colorKey: "02", time: "09:00", note: "公园慢跑 6km" }],
+              22: [{ sub: "chest", colorKey: "01", time: "19:30", note: "俯卧撑 + 夹胸" }],
+              24: [{ sub: "legs", colorKey: "03", time: "18:50", note: "平安夜练腿" }],
+              26: [{ sub: "cardio", colorKey: "02", time: "08:00", note: "晨跑" }],
+              27: [{ sub: "chest", colorKey: "01", time: "17:15", note: "胸背超级组" }],
+              28: [
+                { sub: "chest", colorKey: "01", time: "16:20", note: "胸部训练" },
+                { sub: "cardio", colorKey: "02", time: "17:10", note: "跑步机爬坡" }
+              ],
+              29: [{ sub: "cardio", colorKey: "02", time: "07:40", note: "晨间跳绳 2000 个" }],
+              30: [{ sub: "legs", colorKey: "03", time: "19:15", note: "年末深蹲训练" }],
+              31: [{ sub: "cardio", colorKey: "02", time: "08:10", note: "跨年晨跑 5km" }]
+            }
+          },
+          {
+            id: "life",
+            name: "生活",
+            colorKey: "05",
+            cadenceLabel: "周期循环 · 二级独立提醒",
+            summary: "换猫砂距上次 30 天（今日到期）",
+            subs: [
+              { id: "litter", name: "给宠物换猫砂", colorKey: "05", lastText: "距上次 30 天 · 每 30 天提醒" },
+              { id: "sheets", name: "换洗床单", colorKey: "07", lastText: "距上次 9 天 · 每 14 天提醒" }
+            ],
+            decLogs: {
+              1: [{ sub: "litter", colorKey: "05", time: "20:00", note: "整盆倾倒清洗 + 换新豆腐砂" }],
+              7: [{ sub: "sheets", colorKey: "07", time: "11:20", note: "阳光晾晒亚麻四件套" }],
+              22: [{ sub: "sheets", colorKey: "07", time: "14:00", note: "换冬季磨毛床单" }]
+            }
+          },
+          {
+            id: "health",
+            name: "生病",
+            colorKey: "06",
+            cadenceLabel: "低频观察 · 越少越好（不催促）",
+            summary: "距上次皮肤过敏已平安度过 19 天",
+            subs: [
+              { id: "allergy", name: "皮肤过敏", colorKey: "06", lastText: "已平安 19 天（含就医附图）" },
+              { id: "migraine", name: "偏头痛", colorKey: "09", lastText: "已平安 26 天" }
+            ],
+            decLogs: {
+              5: [{ sub: "migraine", colorKey: "09", time: "15:10", note: "右侧太阳穴搏动痛，休息后缓解" }],
+              12: [
+                { sub: "allergy", colorKey: "06", time: "14:25", note: "左手腕内侧出现红疹，疑似尘螨过敏", photo: "74 KB · WebP" },
+                { sub: "allergy", colorKey: "06", time: "21:40", note: "涂抹炉甘石后红肿消退一半", photo: "68 KB · WebP" }
+              ]
+            }
+          },
+          {
+            id: "partner",
+            name: "伴侣",
+            colorKey: "04",
+            cadenceLabel: "纪念锚点 &amp; 相处印记",
+            summary: "携手第 520 天 · 本月约会 4 次",
+            subs: [
+              { id: "anniv", name: "恋爱纪念日", colorKey: "04", lastText: "距周年还有 45 天" },
+              { id: "date", name: "周末约会", colorKey: "12", lastText: "距上次 4 天" }
+            ],
+            decLogs: {
+              6: [{ sub: "date", colorKey: "12", time: "18:30", note: "美术馆看展 + 云南菜" }],
+              13: [{ sub: "date", colorKey: "12", time: "15:00", note: "一起逛旧书店" }],
+              25: [{ sub: "anniv", colorKey: "04", time: "19:30", note: "冬夜热红酒与手写贺卡", photo: "88 KB · WebP" }],
+              27: [{ sub: "date", colorKey: "12", time: "14:20", note: "江边散步晒太阳" }]
+            }
+          }
+        ]
+      };
+
+      /* ---------- SVG KNOT & ROPE RENDERERS ---------- */
+
+      function svgRopeLine(x1, y1, x2, y2, strokeWidth, withTasselEnd) {
+        const tassel = withTasselEnd
+          ? `<path d="M ${x2} ${y2} l 5 -2.5 M ${x2} ${y2} l 6 0 M ${x2} ${y2} l 5 2.5" stroke="var(--rope-base)" stroke-width="1.2" stroke-linecap="round"/>`
+          : "";
+        return `
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--rope-base)" stroke-width="${strokeWidth}" stroke-linecap="round"/>
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--rope-highlight)" stroke-width="${(strokeWidth * 0.42).toFixed(2)}" stroke-dasharray="2.5 3.5" stroke-linecap="round"/>
+          ${tassel}
+        `;
+      }
+
+      /* Authentic 3-Tier Chinese Knots SVG */
+      function renderKnotSVG(cx, cy, logs, scale, haloColor) {
+        const s = scale || 1;
+        const halo = haloColor || "var(--surface-card)";
+        if (!logs || logs.length === 0) {
+          return `<circle cx="${cx}" cy="${cy}" r="${(2.1 * s).toFixed(1)}" fill="var(--rope-base)"/>`;
+        }
+
+        if (logs.length === 1) {
+          /* Tier 1: 单平结 (Overhand Woven Flat Knot) */
+          const c1 = colorVar(logs[0].colorKey);
+          return `
+            <g transform="translate(${cx}, ${cy}) scale(${s})">
+              <g transform="rotate(-30)">
+                <rect x="-6.6" y="-3.3" width="13.2" height="6.6" rx="3.3" fill="${c1}" stroke="${halo}" stroke-width="1.3"/>
+                <circle cx="-3.1" cy="0" r="1.25" fill="${halo}"/>
+                <circle cx="3.1" cy="0" r="1.25" fill="${halo}"/>
+              </g>
+              <g transform="rotate(30)">
+                <rect x="-5.4" y="-2.8" width="10.8" height="5.6" rx="2.8" fill="${c1}" stroke="${halo}" stroke-width="1.2"/>
+              </g>
+              <rect x="-2.3" y="-2.3" width="4.6" height="4.6" rx="1.4" fill="${c1}" stroke="${halo}" stroke-width="0.9"/>
+            </g>
+          `;
+        }
+
+        if (logs.length === 2) {
+          /* Tier 2: 双联结 / 双钱结 (Interlocking Two-Coin Multi-Color Knot!) */
+          const c1 = colorVar(logs[0].colorKey);
+          const c2 = colorVar(logs[1].colorKey);
+          return `
+            <g transform="translate(${cx}, ${cy}) scale(${s})">
+              <circle cx="-3.9" cy="0" r="5.1" fill="none" stroke="${halo}" stroke-width="4.4"/>
+              <circle cx="3.9" cy="0" r="5.1" fill="none" stroke="${halo}" stroke-width="4.4"/>
+              <circle cx="-3.9" cy="0" r="5.1" fill="none" stroke="${c1}" stroke-width="2.9"/>
+              <circle cx="3.9" cy="0" r="5.1" fill="none" stroke="${c2}" stroke-width="2.9"/>
+              <!-- Over-under weave lock at top intersection -->
+              <path d="M -0.6 -4.6 A 5.1 5.1 0 0 1 1.2 -1.2" fill="none" stroke="${halo}" stroke-width="4.2"/>
+              <path d="M -0.6 -4.6 A 5.1 5.1 0 0 1 1.2 -1.2" fill="none" stroke="${c1}" stroke-width="2.9" stroke-linecap="round"/>
+            </g>
+          `;
+        }
+
+        /* Tier 3 (>=3 logs): 盘长繁结 / 三叶团锦结 (3-Petal Brocade Knot) */
+        const c1 = colorVar(logs[0].colorKey);
+        const c2 = colorVar(logs[1].colorKey);
+        const c3 = colorVar(logs[2].colorKey);
+        const badge = logs.length > 3
+          ? `<text x="9.5" y="-6" font-size="7.5" font-weight="700" fill="var(--text-primary)">×${logs.length}</text>`
+          : "";
+        return `
+          <g transform="translate(${cx}, ${cy}) scale(${s})">
+            <circle cx="0" cy="-4.6" r="4.3" fill="none" stroke="${halo}" stroke-width="4.0"/>
+            <circle cx="-4.2" cy="2.6" r="4.3" fill="none" stroke="${halo}" stroke-width="4.0"/>
+            <circle cx="4.2" cy="2.6" r="4.3" fill="none" stroke="${halo}" stroke-width="4.0"/>
+            <circle cx="0" cy="-4.6" r="4.3" fill="none" stroke="${c1}" stroke-width="2.7"/>
+            <circle cx="-4.2" cy="2.6" r="4.3" fill="none" stroke="${c2}" stroke-width="2.7"/>
+            <circle cx="4.2" cy="2.6" r="4.3" fill="none" stroke="${c3}" stroke-width="2.7"/>
+            <g transform="rotate(45)">
+              <rect x="-3.5" y="-3.5" width="7" height="7" rx="1.6" fill="${c1}" stroke="${halo}" stroke-width="1.1"/>
+            </g>
+            ${badge}
+          </g>
+        `;
+      }
+
+      function renderTodayRing(cx, cy, scale) {
+        const s = scale || 1;
+        return `
+          <g transform="translate(${cx}, ${cy}) scale(${s})">
+            <circle cx="0" cy="0" r="5.6" fill="var(--surface-card)" stroke="var(--c-01)" stroke-width="1.5" stroke-dasharray="2.2 1.8"/>
+            <circle cx="0" cy="0" r="1.8" fill="var(--c-01)"/>
+          </g>
+        `;
+      }
+
+      /* Build 7-day Horizontal Rope SVG for a Category (Dec 27/28 .. Jan 2/3 around Today Dec 31, 2026) */
+      /* Note: 2026-12-31 is Thursday!
+         If Monday start: Mon Dec 28, Tue Dec 29, Wed Dec 30, Thu Dec 31 (Today), Fri Jan 1, Sat Jan 2, Sun Jan 3
+         If Sunday start: Sun Dec 27, Mon Dec 28, Tue Dec 29, Wed Dec 30, Thu Dec 31 (Today), Fri Jan 1, Sat Jan 2 */
+      function getCurrentWeekDays() {
+        if (state.weekStartsOnMonday) {
+          return [
+            { label: "一", decDay: 28, isToday: false, future: false },
+            { label: "二", decDay: 29, isToday: false, future: false },
+            { label: "三", decDay: 30, isToday: false, future: false },
+            { label: "四", decDay: 31, isToday: true, future: false },
+            { label: "五", decDay: null, isToday: false, future: true },
+            { label: "六", decDay: null, isToday: false, future: true },
+            { label: "日", decDay: null, isToday: false, future: true }
+          ];
+        }
+        return [
+          { label: "日", decDay: 27, isToday: false, future: false },
+          { label: "一", decDay: 28, isToday: false, future: false },
+          { label: "二", decDay: 29, isToday: false, future: false },
+          { label: "三", decDay: 30, isToday: false, future: false },
+          { label: "四", decDay: 31, isToday: true, future: false },
+          { label: "五", decDay: null, isToday: false, future: true },
+          { label: "六", decDay: null, isToday: false, future: true }
+        ];
+      }
+
+      function buildWeekRopeSVG(cat, width, showDayLabels, haloColor) {
+        const days = getCurrentWeekDays();
+        const padX = 18;
+        const step = (width - padX * 2) / 6;
+        const ropeY = showDayLabels ? 30 : 16;
+        const height = showDayLabels ? 48 : 32;
+
+        let labelsSvg = "";
+        let knotsSvg = "";
+
+        days.forEach((d, idx) => {
+          const x = padX + idx * step;
+          if (showDayLabels) {
+            const weight = d.isToday ? "700" : "400";
+            const fill = d.isToday ? "var(--text-primary)" : "var(--text-muted)";
+            labelsSvg += `<text x="${x}" y="11" text-anchor="middle" font-size="10" font-weight="${weight}" fill="${fill}">${d.label}</text>`;
+          }
+          const logs = d.decDay ? (cat.decLogs[d.decDay] || []) : [];
+          if (logs.length > 0) {
+            knotsSvg += renderKnotSVG(x, ropeY, logs, 0.86, haloColor);
+          } else if (d.isToday) {
+            knotsSvg += renderTodayRing(x, ropeY, 0.9);
+          } else {
+            knotsSvg += `<circle cx="${x}" cy="${ropeY}" r="1.9" fill="var(--rope-base)" opacity="${d.future ? 0.45 : 0.9}"/>`;
+          }
+        });
+
+        return `
+          <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" style="display:block;overflow:visible;">
+            ${labelsSvg}
+            ${svgRopeLine(padX - 8, ropeY, width - padX + 6, ropeY, 3.1, true)}
+            ${knotsSvg}
+          </svg>
+        `;
+      }
+
+      /* ---------- SIGNATURE: COLUMN-ALIGNED LOOP-BACK MEANDERING MONTH ROPE ---------- */
+      /* December 2026: 2026-12-01 is Tuesday! 31 days total (2026-12-31 is Thursday). */
+      function buildMonthMeanderingSVG(cat, subFilter, compactMode) {
+        /* Tue Dec 1:
+           If Monday start (Mon=0..Sun=6): Dec 1 offset = 1 (Tue).
+           If Sunday start (Sun=0..Sat=6): Dec 1 offset = 2 (Tue). */
+        const startOffset = state.weekStartsOnMonday ? 1 : 2;
+        const totalDays = 31;
+        const totalCells = startOffset + totalDays;
+        const numRows = Math.ceil(totalCells / 7);
+
+        const W = 300;
+        const colStart = 24;
+        const colEnd = 276;
+        const colStep = (colEnd - colStart) / 6;
+        const colX = (c) => colStart + c * colStep;
+
+        const rowGap = compactMode ? 36 : 56;
+        const firstRopeY = compactMode ? 22 : 34;
+        const H = firstRopeY + (numRows - 1) * rowGap + (compactMode ? 18 : 24);
+        const halo = compactMode ? "var(--bg-primary)" : "var(--surface-card)";
+
+        let loopConnectors = "";
+        let rowRopes = "";
+        let dayNodes = "";
+
+        for (let r = 0; r < numRows; r++) {
+          const y = firstRopeY + r * rowGap;
+          const firstCol = r === 0 ? startOffset : 0;
+          const lastDayInRow = Math.min(totalDays, (r + 1) * 7 - startOffset);
+          const lastCol = r === numRows - 1 ? (startOffset + totalDays - 1) % 7 : 6;
+
+          const x1 = colX(firstCol);
+          const x2 = colX(lastCol);
+          const isFinalRow = r === numRows - 1;
+
+          rowRopes += svgRopeLine(x1, y, x2, y, compactMode ? 2.2 : 2.8, isFinalRow);
+
+          /* Smooth C1 Cubic Bezier Loop-back to next row without crossing dates! */
+          if (!isFinalRow) {
+            const nextY = firstRopeY + (r + 1) * rowGap;
+            const midY = y + (compactMode ? 14 : 20);
+            const d = [
+              `M ${x2} ${y}`,
+              `L ${colEnd + 6} ${y}`,
+              `C ${W - 3} ${y}, ${W - 3} ${midY}, ${colEnd + 6} ${midY}`,
+              `L ${colStart - 6} ${midY}`,
+              `C 3 ${midY}, 3 ${nextY}, ${colStart - 6} ${nextY}`,
+              `L ${colX(0)} ${nextY}`
+            ].join(" ");
+            loopConnectors += `<path d="${d}" fill="none" stroke="var(--rope-base)" stroke-width="${compactMode ? 1.5 : 2.0}" stroke-opacity="0.58" stroke-linecap="round"/>`;
+          }
+
+          /* Render Days & Knots on Row r */
+          for (let c = firstCol; c <= lastCol; c++) {
+            const dayNum = r * 7 + c - startOffset + 1;
+            if (dayNum < 1 || dayNum > totalDays) continue;
+            const cx = colX(c);
+            const rawLogs = cat.decLogs[dayNum] || [];
+            const logs = subFilter === "all" ? rawLogs : rawLogs.filter((l) => l.sub === subFilter);
+            const isToday = dayNum === 31;
+
+            if (!compactMode) {
+              const dateColor = isToday ? "var(--c-01)" : (logs.length > 0 ? "var(--text-primary)" : "var(--text-muted)");
+              const dateWeight = (isToday || logs.length > 0) ? "600" : "400";
+              dayNodes += `<text x="${cx}" y="${y - 15}" text-anchor="middle" font-size="10.5" font-weight="${dateWeight}" fill="${dateColor}" style="font-variant-numeric:tabular-nums;">${dayNum}</text>`;
+            }
+
+            if (logs.length > 0) {
+              const knotGraphic = renderKnotSVG(cx, y, logs, compactMode ? 0.66 : 0.92, halo);
+              if (!compactMode) {
+                dayNodes += `<g class="clickable-knot" data-day="${dayNum}" role="button" tabindex="0" aria-label="12月${dayNum}日，共${logs.length}条记录">${knotGraphic}</g>`;
+              } else {
+                dayNodes += knotGraphic;
+              }
+            } else if (isToday) {
+              dayNodes += renderTodayRing(cx, y, compactMode ? 0.68 : 0.9);
+            } else {
+              dayNodes += `<circle cx="${cx}" cy="${y}" r="${compactMode ? 1.5 : 2.0}" fill="var(--rope-base)"/>`;
+            }
+          }
+        }
+
+        return `
+          <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block;overflow:visible;">
+            ${loopConnectors}
+            ${rowRopes}
+            ${dayNodes}
+          </svg>
+        `;
+      }
+
+      /* ---------- RENDER SCREEN 01: HOME ---------- */
+      function renderHome() {
+        const totalKnots = state.categories.reduce((acc, cat) => {
+          return acc + Object.values(cat.decLogs).reduce((sum, arr) => sum + arr.length, 0);
+        }, 102);
+
+        const heroTextEl = document.getElementById("home-hero-text");
+        const heroActEl = document.getElementById("home-hero-action");
+
+        if (state.heroMode === "p1") {
+          if (state.catLitterDaysSince >= 30) {
+            heroTextEl.innerHTML = `距离上一次「给宠物换猫砂」已经 <span class="accent-num">${state.catLitterDaysSince}</span> 天了，今天要系个新结吗？`;
+            heroActEl.innerHTML = `<button type="button" class="hero-quick-btn" id="hero-tie-litter-btn">立即为「换猫砂」系结</button>`;
+          } else {
+            heroTextEl.innerHTML = `「换猫砂」刚刚已系上新结，下一个 30 天周期已从今日重新起算。`;
+            heroActEl.innerHTML = "";
+          }
+        } else if (state.heroMode === "p2") {
+          heroTextEl.innerHTML = `好消息，距离上一次「皮肤过敏」已经平安度过 <span class="accent-num">19</span> 天了。`;
+          heroActEl.innerHTML = "";
+        } else {
+          heroTextEl.innerHTML = `欢迎回来，Cookie · 时光绳上已系下 <span class="accent-num">${totalKnots}</span> 个结。`;
+          heroActEl.innerHTML = "";
+        }
+
+        const heroBtn = document.getElementById("hero-tie-litter-btn");
+        if (heroBtn) {
+          heroBtn.addEventListener("click", () => tieQuickKnot("life", "litter", "05", "给宠物换猫砂"));
+        }
+
+        const listEl = document.getElementById("home-category-list");
+        listEl.innerHTML = state.categories.map((cat) => {
+          const isExpanded = state.expandedHomeCat === cat.id;
+          const summaryText = cat.id === "life"
+            ? (state.catLitterDaysSince === 0 ? "换猫砂今日刚系结 · 下次 30 天后" : `换猫砂距上次 ${state.catLitterDaysSince} 天（满 30 天提醒）`)
+            : cat.summary;
+
+          const subsHtml = isExpanded ? `
+            <div class="sub-events-panel">
+              ${cat.subs.map((sub) => {
+                const subLast = (cat.id === "life" && sub.id === "litter")
+                  ? (state.catLitterDaysSince === 0 ? "刚刚已系结" : `距上次 ${state.catLitterDaysSince} 天`)
+                  : sub.lastText;
+                return `
+                  <div class="sub-row">
+                    <div class="sub-left">
+                      <span class="color-bead" style="background:${colorVar(sub.colorKey)};width:9px;height:9px;"></span>
+                      <div>
+                        <div class="sub-name">${sub.name}</div>
+                        <div class="sub-days">${subLast}</div>
+                      </div>
+                    </div>
+                    <div class="sub-actions">
+                      <button type="button" class="mini-act-btn" data-open-sheet="${cat.id}:${sub.id}:${sub.colorKey}:${sub.name}">详情/图文</button>
+                      <button type="button" class="mini-act-btn primary" data-quick-knot="${cat.id}:${sub.id}:${sub.colorKey}:${sub.name}">+ 系结</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : "";
+
+          return `
+            <article class="cat-card">
+              <div class="cat-header" data-toggle-cat="${cat.id}">
+                <div>
+                  <div class="cat-title-row">
+                    <span class="color-bead" style="background:${colorVar(cat.colorKey)};"></span>
+                    <span class="cat-name">${cat.name}</span>
+                    <span style="font-size:11px;color:var(--text-muted);">${cat.cadenceLabel}</span>
+                  </div>
+                  <div class="cat-meta">${summaryText}</div>
+                </div>
+                <button type="button" class="tie-btn" data-open-sheet="${cat.id}:_direct:${cat.colorKey}:${cat.name}">
+                  <span>系结</span>
+                  <span style="font-size:10px;color:var(--text-secondary);">${isExpanded ? "▾" : "▸"}</span>
+                </button>
+              </div>
+              <div class="mini-rope-box">
+                ${buildWeekRopeSVG(cat, 298, true, "var(--surface-card)")}
+              </div>
+              ${subsHtml}
+            </article>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll("[data-toggle-cat]").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("button")) return;
+            const id = el.getAttribute("data-toggle-cat");
+            state.expandedHomeCat = state.expandedHomeCat === id ? null : id;
+            renderHome();
+          });
+        });
+
+        listEl.querySelectorAll("[data-quick-knot]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [catId, subId, colorKey, label] = btn.getAttribute("data-quick-knot").split(":");
+            tieQuickKnot(catId, subId, colorKey, label);
+          });
+        });
+
+        listEl.querySelectorAll("[data-open-sheet]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [catId, subId, colorKey, label] = btn.getAttribute("data-open-sheet").split(":");
+            openLogSheet(catId, subId, colorKey, label);
+          });
+        });
+      }
+
+      /* ---------- RENDER SCREEN 02: INTERACTIVE CALENDAR ---------- */
+      function renderInteractiveCalendar() {
+        const pillsEl = document.getElementById("month-cat-pills");
+        const chipsEl = document.getElementById("month-sub-chips");
+        const stageEl = document.getElementById("interactive-cal-stage");
+
+        const activeCat = state.categories.find((c) => c.id === state.selectedCalCategory) || state.categories[0];
+
+        if (state.calDimension === "week") {
+          pillsEl.style.display = "none";
+          chipsEl.style.display = "none";
+          stageEl.innerHTML = `
+            <div style="padding:2px 14px 12px;display:flex;flex-direction:column;gap:10px;">
+              ${state.categories.map((cat) => `
+                <div style="padding:11px 12px;border-radius:18px;background:var(--surface-card);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <div style="display:flex;align-items:center;gap:7px;">
+                      <span class="color-bead" style="background:${colorVar(cat.colorKey)};"></span>
+                      <span style="font-family:var(--font-serif);font-weight:600;font-size:14px;">${cat.name}</span>
+                    </div>
+                    <span style="font-size:11px;color:var(--text-secondary);">${cat.summary.split("·")[0]}</span>
+                  </div>
+                  ${buildWeekRopeSVG(cat, 286, true, "var(--surface-card)")}
+                </div>
+              `).join("")}
+            </div>
+          `;
+          return;
+        }
+
+        pillsEl.style.display = "flex";
+        pillsEl.innerHTML = state.categories.map((cat) => `
+          <button type="button" class="cat-pill" role="tab" aria-selected="${cat.id === activeCat.id}" data-cal-cat="${cat.id}">
+            <span class="color-bead" style="background:${colorVar(cat.colorKey)};width:8px;height:8px;"></span>
+            <span>${cat.name}</span>
+          </button>
+        `).join("");
+
+        pillsEl.querySelectorAll("[data-cal-cat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedCalCategory = btn.getAttribute("data-cal-cat");
+            state.selectedSubFilter = "all";
+            renderInteractiveCalendar();
+          });
+        });
+
+        if (state.calDimension === "year") {
+          chipsEl.style.display = "none";
+          stageEl.innerHTML = `<div class="year-grid">${buildYearBeadMatrixHTML(activeCat, 12)}</div>`;
+          return;
+        }
+
+        /* Month Dimension */
+        chipsEl.style.display = "flex";
+        chipsEl.innerHTML = `
+          <button type="button" class="sub-chip" aria-pressed="${state.selectedSubFilter === "all"}" data-sub-filter="all">全部聚合</button>
+          ${activeCat.subs.map((s) => `
+            <button type="button" class="sub-chip" aria-pressed="${state.selectedSubFilter === s.id}" data-sub-filter="${s.id}">
+              <span class="color-bead" style="background:${colorVar(s.colorKey)};width:7px;height:7px;"></span>
+              <span>${s.name}</span>
+            </button>
+          `).join("")}
+        `;
+
+        chipsEl.querySelectorAll("[data-sub-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedSubFilter = btn.getAttribute("data-sub-filter");
+            renderInteractiveCalendar();
+          });
+        });
+
+        const weekdays = state.weekStartsOnMonday
+          ? ["一", "二", "三", "四", "五", "六", "日"]
+          : ["日", "一", "二", "三", "四", "五", "六"];
+
+        const monthTotal = Object.values(activeCat.decLogs).reduce((acc, arr) => {
+          const filtered = state.selectedSubFilter === "all" ? arr : arr.filter((x) => x.sub === state.selectedSubFilter);
+          return acc + filtered.length;
+        }, 0);
+
+        stageEl.innerHTML = `
+          <div class="month-card">
+            <div class="month-header-row">
+              <span class="month-title">2026年 十二月</span>
+              <span class="month-summary">本月累计 ${monthTotal} 结</span>
+            </div>
+            <div class="weekday-grid">
+              ${weekdays.map((w) => `<span>${w}</span>`).join("")}
+            </div>
+            ${buildMonthMeanderingSVG(activeCat, state.selectedSubFilter, false)}
+          </div>
+        `;
+
+        stageEl.querySelectorAll(".clickable-knot").forEach((node) => {
+          node.addEventListener("click", () => {
+            const day = Number(node.getAttribute("data-day"));
+            openDayDetailSheet(activeCat, day);
+          });
+        });
+      }
+
+      /* ---------- RENDER SCREEN 03: STATIC DUAL OVERVIEW (WEEK + YEAR) ---------- */
+      function buildYearBeadMatrixHTML(cat, monthLimit) {
+        const monthNames = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+        const mainColor = PALETTE.find((p) => p.key === cat.colorKey) || PALETTE[0];
+        const hex = state.theme === "dark" ? mainColor.dark : mainColor.light;
+
+        let html = "";
+        for (let m = 0; m < monthLimit; m++) {
+          let cells = "";
+          const daysCount = m === 1 ? 28 : ([3, 5, 8, 10].includes(m) ? 30 : 31);
+          for (let d = 1; d <= 28; d++) {
+            /* Use real decLogs for December (m===11), deterministic realistic rhythm for earlier months */
+            let count = 0;
+            let dayHex = hex;
+            if (m === 11) {
+              const logs = cat.decLogs[d] || [];
+              count = logs.length;
+              if (count > 0) {
+                const p = PALETTE.find((item) => item.key === logs[0].colorKey) || mainColor;
+                dayHex = state.theme === "dark" ? p.dark : p.light;
+              }
+            } else {
+              const hash = (m * 31 + d * 7) % 11;
+              count = hash === 0 ? 3 : (hash < 3 ? 2 : (hash < 6 ? 1 : 0));
+            }
+
+            let bg = "transparent";
+            let fg = "var(--text-muted)";
+            if (count === 1) {
+              bg = `${dayHex}66`; /* ~40% opacity */
+              fg = "var(--text-primary)";
+            } else if (count === 2) {
+              bg = `${dayHex}B8`; /* ~72% opacity */
+              fg = "#FAF8F2";
+            } else if (count >= 3) {
+              bg = dayHex; /* 100% solid bead */
+              fg = "#FAF8F2";
+            }
+            cells += `<span class="year-bead" style="background:${bg};color:${fg};">${d <= daysCount ? d : ""}</span>`;
+          }
+          html += `
+            <div class="mini-month-box">
+              <div class="mini-month-name">${monthNames[m]}</div>
+              <div class="mini-days-grid">${cells}</div>
+            </div>
+          `;
+        }
+        return html;
+      }
+
+      function renderArtboard03() {
+        const weekBox = document.getElementById("week-overview-box");
+        weekBox.innerHTML = state.categories.slice(0, 3).map((cat) => `
+          <div style="padding:8px 11px;border-radius:15px;background:var(--surface-card);">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px;">
+              <span style="font-family:var(--font-serif);font-weight:600;">${cat.name}</span>
+              <span style="font-size:10px;color:var(--text-secondary);">${cat.subs.map((s) => s.name).join(" / ")}</span>
+            </div>
+            ${buildWeekRopeSVG(cat, 286, false, "var(--surface-card)")}
+          </div>
+        `).join("");
+
+        /* Show 6 months (Jul - Dec) in the dual showcase phone so both Week & Year fit without scrolling */
+        const fitnessCat = state.categories[0];
+        const allMonths = buildYearBeadMatrixHTML(fitnessCat, 12);
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = allMonths;
+        const lastSix = Array.from(tempDiv.children).slice(6).map((el) => el.outerHTML).join("");
+        document.getElementById("year-matrix-box").innerHTML = lastSix;
+      }
+
+      /* ---------- RENDER SCREEN 04: ANDROID WIDGETS ---------- */
+      function renderWidgets() {
+        /* 1. Suishi Tag hanging vertical rope & knot */
+        const suishiSvg = document.getElementById("widget-suishi-knot");
+        suishiSvg.innerHTML = `
+          <line x1="18" y1="0" x2="18" y2="26" stroke="var(--rope-base)" stroke-width="3" stroke-linecap="round"/>
+          ${renderKnotSVG(18, 28, [{ colorKey: "05" }], 1.05, "var(--bg-primary)")}
+        `;
+        document.getElementById("widget-cat-litter-days").innerHTML = `${state.catLitterDaysSince}<span>天</span>`;
+        document.getElementById("widget-cat-litter-status").textContent =
+          state.catLitterDaysSince === 0 ? "今日已系新结" : `今日满 ${state.catLitterDaysSince} 天`;
+
+        /* 2. Weekly Horizontal Rope Widget */
+        const fitness = state.categories[0];
+        const weekDays = getCurrentWeekDays();
+        const weekKnotCount = weekDays.reduce((acc, d) => acc + (d.decDay && fitness.decLogs[d.decDay] ? fitness.decLogs[d.decDay].length : 0), 0);
+        document.getElementById("widget-week-sub").textContent = `本周已系 ${weekKnotCount} 结 · 连续 6 天`;
+        document.getElementById("widget-week-rope").innerHTML = buildWeekRopeSVG(fitness, 294, true, "var(--bg-primary)");
+
+        /* 3. Monthly Meandering Tapestry Widget */
+        const monthTotal = Object.values(fitness.decLogs).reduce((acc, arr) => acc + arr.length, 0);
+        document.getElementById("widget-month-count").textContent = `十二月 · 共 ${monthTotal} 结`;
+        document.getElementById("widget-month-meander").innerHTML = buildMonthMeanderingSVG(fitness, "all", true);
+      }
+
+      /* ---------- RENDER ARTBOARD 05: DESIGN SYSTEM SPEC ---------- */
+      function renderSpecSheet() {
+        const anatomyEl = document.getElementById("knot-anatomy-showcase");
+        const samples = [
+          {
+            title: "今日待系锚点",
+            sub: "呼吸空心麻环",
+            svg: `<svg width="74" height="44" viewBox="0 0 74 44">${svgRopeLine(8, 22, 66, 22, 3.2, false)}${renderTodayRing(37, 22, 1.35)}</svg>`
+          },
+          {
+            title: "1 次 · 单平结",
+            sub: "单事件单次系结",
+            svg: `<svg width="74" height="44" viewBox="0 0 74 44">${svgRopeLine(8, 22, 66, 22, 3.2, false)}${renderKnotSVG(37, 22, [{ colorKey: "01" }], 1.35, "var(--surface-card)")}</svg>`
+          },
+          {
+            title: "2 次 · 多彩双联结",
+            sub: "同日练胸 + 有氧交织",
+            svg: `<svg width="74" height="44" viewBox="0 0 74 44">${svgRopeLine(8, 22, 66, 22, 3.2, false)}${renderKnotSVG(37, 22, [{ colorKey: "01" }, { colorKey: "02" }], 1.35, "var(--surface-card)")}</svg>`
+          },
+          {
+            title: "≥3 次 · 三叶盘长结",
+            sub: "视觉上限 3 阶不拥挤",
+            svg: `<svg width="74" height="44" viewBox="0 0 74 44">${svgRopeLine(8, 22, 66, 22, 3.2, false)}${renderKnotSVG(37, 22, [{ colorKey: "01" }, { colorKey: "02" }, { colorKey: "03" }], 1.3, "var(--surface-card)")}</svg>`
+          }
+        ];
+
+        anatomyEl.innerHTML = samples.map((item) => `
+          <div class="anatomy-box">
+            ${item.svg}
+            <div style="font-family:var(--font-serif);font-size:13px;font-weight:600;">${item.title}</div>
+            <div style="font-size:11px;color:var(--text-secondary);">${item.sub}</div>
+          </div>
+        `).join("");
+
+        const swatchesEl = document.getElementById("palette-swatches");
+        swatchesEl.innerHTML = PALETTE.map((p) => {
+          const activeHex = state.theme === "dark" ? p.dark : p.light;
+          return `
+            <div class="swatch-chip">
+              <span class="swatch-dot" style="background:${p.varName};"></span>
+              <div>
+                <div class="swatch-name">${p.key} · ${p.name}</div>
+                <div class="swatch-hex">${activeHex} · ${p.desc}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      /* ---------- INTERACTIVE ACTIONS: TIE KNOT, BACKDATE, UNKNOT ---------- */
+      let toastTimer = null;
+      function showToast(message, canUndo) {
+        const toast = document.getElementById("home-toast");
+        document.getElementById("home-toast-msg").textContent = message;
+        document.getElementById("home-toast-undo").style.display = canUndo ? "inline" : "none";
+        toast.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("visible"), 4200);
+      }
+
+      function tieQuickKnot(catId, subId, colorKey, label, customDay, customTime, customNote, withPhoto) {
+        const cat = state.categories.find((c) => c.id === catId);
+        if (!cat) return;
+        const day = customDay || 31;
+        if (!cat.decLogs[day]) cat.decLogs[day] = [];
+        const entry = {
+          sub: subId === "_direct" ? (cat.subs[0] ? cat.subs[0].id : "_direct") : subId,
+          colorKey: colorKey,
+          time: customTime || "09:42",
+          note: customNote || "快捷系结",
+          photo: withPhoto ? "74 KB · WebP" : null
+        };
+        cat.decLogs[day].push(entry);
+        state.lastAddedLog = { catId, day, prevLitterDays: state.catLitterDaysSince };
+
+        if (catId === "life" && subId === "litter") {
+          state.catLitterDaysSince = 0;
+        }
+
+        renderAll();
+        showToast(`已在 12月${day}日 为「${label}」系上一结`, true);
+      }
+
+      document.getElementById("home-toast-undo").addEventListener("click", () => {
+        if (!state.lastAddedLog) return;
+        const cat = state.categories.find((c) => c.id === state.lastAddedLog.catId);
+        if (cat && cat.decLogs[state.lastAddedLog.day]) {
+          cat.decLogs[state.lastAddedLog.day].pop();
+          if (cat.decLogs[state.lastAddedLog.day].length === 0) {
+            delete cat.decLogs[state.lastAddedLog.day];
+          }
+        }
+        state.catLitterDaysSince = state.lastAddedLog.prevLitterDays;
+        state.lastAddedLog = null;
+        document.getElementById("home-toast").classList.remove("visible");
+        renderAll();
+      });
+
+      /* 3-Mode Sheet handlers */
+      const logBackdrop = document.getElementById("log-sheet-backdrop");
+      const detailForm = document.getElementById("log-detail-form");
+      const photoStrip = document.getElementById("log-photo-strip");
+      let includePhotoInForm = false;
+
+      function openLogSheet(catId, subId, colorKey, label) {
+        state.activeLogTarget = { catId, subId, colorKey, label };
+        document.getElementById("log-sheet-title").textContent = `系结 · ${label}`;
+        detailForm.hidden = true;
+        photoStrip.hidden = true;
+        includePhotoInForm = false;
+        document.getElementById("log-note-input").value = "";
+        logBackdrop.classList.add("open");
+      }
+
+      document.getElementById("close-log-sheet").addEventListener("click", () => {
+        logBackdrop.classList.remove("open");
+      });
+
+      document.getElementById("mode-quick-btn").addEventListener("click", () => {
+        if (!state.activeLogTarget) return;
+        const t = state.activeLogTarget;
+        logBackdrop.classList.remove("open");
+        tieQuickKnot(t.catId, t.subId, t.colorKey, t.label);
+      });
+
+      document.getElementById("mode-detail-toggle").addEventListener("click", () => {
+        detailForm.hidden = false;
+        photoStrip.hidden = true;
+        includePhotoInForm = false;
+        document.getElementById("log-note-input").focus();
+      });
+
+      document.getElementById("mode-photo-toggle").addEventListener("click", () => {
+        detailForm.hidden = false;
+        photoStrip.hidden = false;
+        includePhotoInForm = true;
+        document.getElementById("log-note-input").focus();
+      });
+
+      document.getElementById("confirm-detail-knot").addEventListener("click", () => {
+        if (!state.activeLogTarget) return;
+        const t = state.activeLogTarget;
+        const dateVal = document.getElementById("log-date-input").value || "2026-12-31";
+        const parsedDay = Math.max(1, Math.min(31, Number(dateVal.split("-")[2]) || 31));
+        const timeVal = document.getElementById("log-time-input").value || "20:15";
+        const noteVal = document.getElementById("log-note-input").value.trim() || (includePhotoInForm ? "图文记录留存" : "补记详情");
+        logBackdrop.classList.remove("open");
+        tieQuickKnot(t.catId, t.subId, t.colorKey, t.label, parsedDay, timeVal, noteVal, includePhotoInForm);
+      });
+
+      /* Day Logs & Unknot Sheet inside Calendar Phone */
+      const dayBackdrop = document.getElementById("day-sheet-backdrop");
+      function openDayDetailSheet(cat, day) {
+        const logs = cat.decLogs[day] || [];
+        document.getElementById("day-sheet-title").textContent = `12月${day}日 · ${cat.name}（共 ${logs.length} 结）`;
+        const listEl = document.getElementById("day-logs-list");
+
+        if (logs.length === 0) {
+          dayBackdrop.classList.remove("open");
+          return;
+        }
+
+        listEl.innerHTML = logs.map((entry, index) => {
+          const subObj = cat.subs.find((s) => s.id === entry.sub);
+          const title = subObj ? subObj.name : cat.name;
+          return `
+            <div class="mode-option" style="cursor:default;align-items:center;">
+              <div style="display:flex;align-items:flex-start;gap:9px;">
+                <span class="color-bead" style="background:${colorVar(entry.colorKey)};margin-top:4px;"></span>
+                <div>
+                  <div class="mode-title">${entry.time} · ${title}</div>
+                  <div class="mode-desc">${entry.note || "无附加备注"}</div>
+                  ${entry.photo ? `<span class="webp-badge" style="margin-top:4px;">附图 (${entry.photo})</span>` : ""}
+                </div>
+              </div>
+              <button type="button" class="mini-act-btn" data-unknot-idx="${index}" style="color:var(--c-09);font-weight:700;">解结</button>
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll("[data-unknot-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-unknot-idx"));
+            cat.decLogs[day].splice(idx, 1);
+            if (cat.decLogs[day].length === 0) {
+              delete cat.decLogs[day];
+              dayBackdrop.classList.remove("open");
+            } else {
+              openDayDetailSheet(cat, day);
+            }
+            renderAll();
+          });
+        });
+
+        dayBackdrop.classList.add("open");
+      }
+
+      document.getElementById("close-day-sheet").addEventListener("click", () => {
+        dayBackdrop.classList.remove("open");
+      });
+
+      /* Toolbar & Widget Controls */
+      document.getElementById("btn-theme-light").addEventListener("click", () => {
+        state.theme = "light";
+        document.documentElement.setAttribute("data-theme", "light");
+        document.getElementById("btn-theme-light").setAttribute("aria-pressed", "true");
+        document.getElementById("btn-theme-dark").setAttribute("aria-pressed", "false");
+        renderAll();
+      });
+
+      document.getElementById("btn-theme-dark").addEventListener("click", () => {
+        state.theme = "dark";
+        document.documentElement.setAttribute("data-theme", "dark");
+        document.getElementById("btn-theme-dark").setAttribute("aria-pressed", "true");
+        document.getElementById("btn-theme-light").setAttribute("aria-pressed", "false");
+        renderAll();
+      });
+
+      document.getElementById("btn-week-mon").addEventListener("click", () => {
+        state.weekStartsOnMonday = true;
+        document.getElementById("btn-week-mon").setAttribute("aria-pressed", "true");
+        document.getElementById("btn-week-sun").setAttribute("aria-pressed", "false");
+        renderAll();
+      });
+
+      document.getElementById("btn-week-sun").addEventListener("click", () => {
+        state.weekStartsOnMonday = false;
+        document.getElementById("btn-week-sun").setAttribute("aria-pressed", "true");
+        document.getElementById("btn-week-mon").setAttribute("aria-pressed", "false");
+        renderAll();
+      });
+
+      document.querySelectorAll("[data-hero]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.heroMode = btn.getAttribute("data-hero");
+          document.querySelectorAll("[data-hero]").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          renderHome();
+        });
+      });
+
+      document.querySelectorAll(".cal-dim-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.calDimension = btn.getAttribute("data-dim");
+          document.querySelectorAll(".cal-dim-btn").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
+          });
+          renderInteractiveCalendar();
+        });
+      });
+
+      document.getElementById("widget-tie-litter").addEventListener("click", () => {
+        tieQuickKnot("life", "litter", "05", "给宠物换猫砂");
+      });
+
+      document.getElementById("widget-tie-fitness").addEventListener("click", () => {
+        tieQuickKnot("fitness", "chest", "01", "胸部训练");
+      });
+
+      document.getElementById("toggle-photo-sync").addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        const next = btn.getAttribute("aria-checked") !== "true";
+        btn.setAttribute("aria-checked", String(next));
+      });
+
+      function renderAll() {
+        renderHome();
+        renderInteractiveCalendar();
+        renderArtboard03();
+        renderWidgets();
+        renderSpecSheet();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

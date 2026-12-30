@@ -26,6 +26,7 @@
 
 - **[产品需求规格说明书（PRD）](docs/PRD.md)**：核心领域规则、二级聚合逻辑、四类提醒引擎、三种记录方式、三大主菜单与桌面小组件完整定义。
 - **[视觉与交互设计规范（Design System）](docs/DESIGN_SYSTEM.md)**：宣纸/烛光双主题色阶 Token、12 色东方调色盘、三阶中国结与列对齐回环蜿蜒长绳几何绘制规范。
+- **[Figma 风格交互式视觉画板（UI Prototype）](docs/prototype/ui_design_board.html)**：可实时切换宣纸/烛光双主题与周一/周日起始日，点击体验三种记录菜单、月度回环蜿蜒长绳、解结流水与三款桌面小组件的高保真原型。
 - **[技术架构与工程规范（Tech Spec）](docs/TECH_SPEC.md)**：Jetpack Compose + Room 本地优先架构、全面屏 Edge-to-Edge 强制检查清单、Supabase 建表与 RLS 完整 SQL、WebP `<= 100 KB` 压缩管线与增量同步协议。
 - **[隐私政策与服务声明（Privacy Policy）](PRIVACY_POLICY.md)**：数据最小化原则、RLS 安全隔离、用户一键导出与永久销毁数据权利说明（含适配 Google OAuth 审核的英文摘要）。
 - **[开源许可证（GNU GPL v3.0）](LICENSE)**：开源授权与免责条款正文。
