@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+
+# Android / Gradle
+*.iml
+.gradle/
+/local.properties
+/.idea/
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+**/build/
+
+# Keystore & Secrets (严禁提交签名证书与私钥)
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+google-services.json
