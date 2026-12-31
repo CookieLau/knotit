@@ -48,9 +48,11 @@ import com.knotit.app.data.local.WeekStartDay
 import com.knotit.app.ui.components.KnotBottomSheet
 import com.knotit.app.ui.components.SoftPaperCard
 import kotlinx.coroutines.launch
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 private const val GITHUB_URL = "https://github.com/CookieLau/knotit"
 
@@ -131,9 +133,14 @@ fun ProfileScreen(
         }
         scope.launch {
             try {
+                val rawNonce = UUID.randomUUID().toString()
+                val hashedNonce = MessageDigest.getInstance("SHA-256")
+                    .digest(rawNonce.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
                 val option = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(false)
                     .setServerClientId(clientId)
+                    .setNonce(hashedNonce)
                     .build()
                 val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
                 val result = CredentialManager.create(activity).getCredential(activity, request)
@@ -142,7 +149,7 @@ fun ProfileScreen(
                     cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
                 ) {
                     val google = GoogleIdTokenCredential.createFrom(cred.data)
-                    viewModel.signInWithIdToken(google.idToken, null, google.displayName)
+                    viewModel.signInWithIdToken(google.idToken, rawNonce, google.displayName)
                 } else {
                     viewModel.reportSignInProblem("暂时无法识别登录凭据，本地功能不受影响")
                 }

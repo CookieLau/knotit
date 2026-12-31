@@ -11,6 +11,7 @@ object SupabaseClientProvider {
 
     const val OAUTH_SCHEME = "knotit"
     const val OAUTH_HOST = "auth"
+    const val OAUTH_REDIRECT_URL = "$OAUTH_SCHEME://$OAUTH_HOST/callback"
 
     @Volatile
     private var cachedClient: SupabaseClient? = null

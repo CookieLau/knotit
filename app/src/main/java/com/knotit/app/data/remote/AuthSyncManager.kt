@@ -232,7 +232,7 @@ class AuthSyncManager(
             if (googleEnabled == false) {
                 throw GoogleProviderDisabledException()
             }
-            client.auth.signInWith(Google)
+            client.auth.signInWith(Google, redirectUrl = SupabaseClientProvider.OAUTH_REDIRECT_URL)
         }
     }
 
