@@ -188,7 +188,7 @@ object WidgetData {
 
         return WidgetSnapshot(
             eventId = "",
-            name = "健身",
+            name = "示例 · 习惯养成",
             colorKey = "01",
             isDark = isDark,
             weekStartDay = WeekStartDay.MONDAY,

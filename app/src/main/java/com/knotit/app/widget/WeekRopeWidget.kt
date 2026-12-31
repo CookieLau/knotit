@@ -16,6 +16,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -46,9 +47,11 @@ import com.knotit.app.core.theme.KnotColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+import kotlin.math.sqrt
+
 /** 4×1 / 4×2 七日横绳 */
 class WeekRopeWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Single
+    override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -95,12 +98,18 @@ class WeekRopeWidget : GlanceAppWidget() {
             val isDemo = boundSnap == null
             val displaySnap = boundSnap ?: remember(isDark) { WidgetData.sampleSnapshot(isDark) }
 
-            val bitmap = remember(displaySnap, isDark) {
+            val widgetSize = LocalSize.current
+            val availWidthDp = (widgetSize.width.value - 28f).takeIf { it > 140f } ?: 320f
+            val availHeightDp = (widgetSize.height.value - 54f).takeIf { it > 36f } ?: 54f
+            val maxDensityByBytes = sqrt(760_000f / (4f * availWidthDp * availHeightDp))
+            val effectiveDensity = minOf(renderDensity, maxDensityByBytes).coerceIn(1.0f, 2.5f)
+
+            val bitmap = remember(displaySnap, isDark, availWidthDp.toInt(), availHeightDp.toInt()) {
                 runCatching {
                     WidgetBitmapRenderer.renderWeekRopeBitmap(
-                        widthPx = (280 * renderDensity).toInt(),
-                        heightPx = (56 * renderDensity).toInt(),
-                        density = renderDensity,
+                        widthPx = (availWidthDp * effectiveDensity).toInt().coerceAtLeast(160),
+                        heightPx = (availHeightDp * effectiveDensity).toInt().coerceAtLeast(48),
+                        density = effectiveDensity,
                         days = displaySnap.weekDays,
                         isDark = isDark,
                         showHeaders = true,

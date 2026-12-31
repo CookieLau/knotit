@@ -16,6 +16,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -46,9 +47,11 @@ import com.knotit.app.core.theme.KnotColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+import kotlin.math.sqrt
+
 /** 4×2 / 4×3 旬月蜿蜒谱 */
 class MonthMeanderWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Single
+    override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -96,12 +99,20 @@ class MonthMeanderWidget : GlanceAppWidget() {
             val isDemo = boundSnap == null
             val displaySnap = boundSnap ?: remember(isDark) { WidgetData.sampleSnapshot(isDark) }
 
-            val bitmap = remember(displaySnap, isDark) {
+            val widgetSize = LocalSize.current
+            val availWidthDp = (widgetSize.width.value - 24f).takeIf { it > 140f } ?: 320f
+            val availHeightDp = (widgetSize.height.value - 52f).takeIf { it > 80f } ?: 132f
+            // Dynamically cap render density so ARGB_8888 bitmap stays strictly <= 760 KB (< 1 MB Binder limit)
+            // while matching the exact widget aspect ratio edge-to-edge with zero side gaps!
+            val maxDensityByBytes = sqrt(760_000f / (4f * availWidthDp * availHeightDp))
+            val effectiveDensity = minOf(renderDensity, maxDensityByBytes).coerceIn(1.0f, 2.2f)
+
+            val bitmap = remember(displaySnap, isDark, availWidthDp.toInt(), availHeightDp.toInt()) {
                 runCatching {
                     WidgetBitmapRenderer.renderMonthMeanderBitmap(
-                        widthPx = (280 * renderDensity).toInt(),
-                        heightPx = (176 * renderDensity).toInt(),
-                        density = renderDensity,
+                        widthPx = (availWidthDp * effectiveDensity).toInt().coerceAtLeast(160),
+                        heightPx = (availHeightDp * effectiveDensity).toInt().coerceAtLeast(96),
+                        density = effectiveDensity,
                         cells = displaySnap.monthCells,
                         weekdayLabels = displaySnap.weekdayLabels,
                         isDark = isDark,

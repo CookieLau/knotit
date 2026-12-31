@@ -23,7 +23,7 @@
             android:ellipsize="end"
             android:fontFamily="serif"
             android:maxLines="1"
-            android:text="健身"
+            android:text="示例 · 习惯"
             android:textColor="#2C2A27"
             android:textSize="15sp"
             android:textStyle="bold" />

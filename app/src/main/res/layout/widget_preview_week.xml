@@ -28,7 +28,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="serif"
                 android:maxLines="1"
-                android:text="健身"
+                android:text="示例 · 习惯养成"
                 android:textColor="#2C2A27"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -70,12 +70,13 @@
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="日" android:textColor="#A39C91" android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Horizontal hemp rope & braided knots vector art -->
+    <!-- Horizontal hemp rope & braided knots vector art (fitCenter preserves exact 1:1 circle knots) -->
     <ImageView
         android:layout_width="match_parent"
-        android:layout_height="30dp"
+        android:layout_height="34dp"
         android:layout_marginTop="2dp"
+        android:adjustViewBounds="true"
         android:contentDescription="@null"
-        android:scaleType="fitXY"
+        android:scaleType="fitCenter"
         android:src="@drawable/widget_preview_week_art" />
 </LinearLayout>
