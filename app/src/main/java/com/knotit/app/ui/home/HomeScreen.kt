@@ -55,7 +55,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,7 +109,7 @@ fun HomeScreen(
     val typography = KnotTheme.typography
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
-    val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    var expandedEventId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -289,14 +288,16 @@ fun HomeScreen(
             }
 
             items(displayCards, key = { it.event.id }) { card ->
-                val isExpanded = expanded[card.event.id] == true
+                val isExpanded = expandedEventId == card.event.id
                 val isDragging = draggingEventId == card.event.id
                 EventCard(
                     card = card,
                     state = state,
                     expanded = isExpanded,
                     isDragging = isDragging,
-                    onToggle = { expanded[card.event.id] = !isExpanded },
+                    onToggle = {
+                        expandedEventId = if (isExpanded) null else card.event.id
+                    },
                     onTie = viewModel::tie,
                     onEdit = { editor = EditorRequest(it.id, null) },
                     onDelete = { pendingDeleteEvent = it },
@@ -437,7 +438,7 @@ fun HomeScreen(
                 TextButton(
                     onClick = {
                         pendingDeleteEvent = null
-                        expanded.remove(target.id)
+                        if (expandedEventId == target.id) expandedEventId = null
                         viewModel.deleteEvent(target.id)
                     }
                 ) {
