@@ -111,9 +111,19 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val r = runCatching { container.authSyncManager.syncNow() }.getOrNull()
             message.value = when (r) {
-                is SyncResult.Success -> "同步完成"
+                is SyncResult.Success -> {
+                    WidgetUpdater.updateAllWidgets(getApplication())
+                    val pushed = r.pushedEvents + r.pushedLogs + r.pushedPhotos
+                    val pulled = r.pulledEvents + r.pulledLogs + r.pulledPhotos
+                    when {
+                        pushed > 0 && pulled > 0 -> "同步完成（上传 $pushed 项，拉取 $pulled 项）"
+                        pushed > 0 -> "同步完成（已上传 $pushed 项记录）"
+                        pulled > 0 -> "同步完成（已拉取 $pulled 项记录）"
+                        else -> "云端已是最新"
+                    }
+                }
                 is SyncResult.OfflineOrPaused -> r.userMessage
-                is SyncResult.Skipped -> "云端暂未连接，所有记录已安全保存在本机"
+                is SyncResult.Skipped -> "云端暂未连接（${r.reason}），所有记录已安全保存在本机"
                 null -> "云端暂未连接，所有记录已安全保存在本机"
             }
         } finally {

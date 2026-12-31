@@ -3,7 +3,12 @@ package com.knotit.app
 import com.knotit.app.data.remote.AuthErrorMapper
 import com.knotit.app.data.remote.AuthSyncManager
 import com.knotit.app.data.remote.GoogleProviderDisabledException
+import com.knotit.app.data.remote.RemoteEvent
+import com.knotit.app.data.remote.RemoteKnotLog
+import com.knotit.app.data.remote.RemoteKnotPhoto
+import com.knotit.app.data.remote.SupabaseClientProvider
 import com.knotit.app.data.remote.TimestampCodec
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,5 +101,80 @@ class AuthSyncManagerTest {
         assertNull(TimestampCodec.fromIso(null))
         assertNull(TimestampCodec.fromIso("   "))
         assertNull(TimestampCodec.fromIso("not-a-timestamp"))
+    }
+
+    @Test
+    fun remoteDtos_alwaysEncodeDefaultNotNullColumnsForBatchUpsert() {
+        val events = listOf(
+            RemoteEvent(
+                id = "e1",
+                userId = "u1",
+                parentId = null,
+                name = "示例 A",
+                colorKey = "01",
+                cadenceType = "NONE",
+                thresholdDays = null,
+                anchorDate = null,
+                remindAdvanceDays = 0,
+                reminderEnabled = false,
+                sortOrder = 0,
+                createdAt = "2026-12-31T00:00:00Z",
+                updatedAt = "2026-12-31T00:00:00Z",
+                deletedAt = null
+            ),
+            RemoteEvent(
+                id = "e2",
+                userId = "u1",
+                parentId = null,
+                name = "示例 B",
+                colorKey = "02",
+                cadenceType = "PERIODIC",
+                thresholdDays = 14,
+                anchorDate = null,
+                remindAdvanceDays = 0,
+                reminderEnabled = true,
+                sortOrder = 1,
+                createdAt = "2026-12-31T00:00:00Z",
+                updatedAt = "2026-12-31T00:00:00Z",
+                deletedAt = null
+            )
+        )
+        val encodedEvents = SupabaseClientProvider.syncJson.encodeToString(events)
+        assertTrue("sort_order=0 must be encoded explicitly", encodedEvents.contains("\"sort_order\":0"))
+        assertTrue("reminder_enabled=false must be encoded explicitly", encodedEvents.contains("\"reminder_enabled\":false"))
+        assertTrue("remind_advance_days=0 must be encoded explicitly", encodedEvents.contains("\"remind_advance_days\":0"))
+
+        val log = RemoteKnotLog(
+            id = "l1",
+            userId = "u1",
+            eventId = "e1",
+            occurredAt = "2026-12-31T00:00:00Z",
+            endedAt = null,
+            localDate = "2026-12-31",
+            pendingSubSelection = false,
+            note = "",
+            createdAt = "2026-12-31T00:00:00Z",
+            updatedAt = "2026-12-31T00:00:00Z",
+            deletedAt = null
+        )
+        val encodedLog = SupabaseClientProvider.syncJson.encodeToString(listOf(log))
+        assertTrue(encodedLog.contains("\"pending_sub_selection\":false"))
+        assertTrue(encodedLog.contains("\"note\":\"\""))
+
+        val photo = RemoteKnotPhoto(
+            id = "p1",
+            userId = "u1",
+            logId = "l1",
+            remotePath = "u1/l1/p1.webp",
+            sizeBytes = 1024,
+            width = 100,
+            height = 100,
+            sortOrder = 0,
+            createdAt = "2026-12-31T00:00:00Z",
+            updatedAt = "2026-12-31T00:00:00Z",
+            deletedAt = null
+        )
+        val encodedPhoto = SupabaseClientProvider.syncJson.encodeToString(listOf(photo))
+        assertTrue(encodedPhoto.contains("\"sort_order\":0"))
     }
 }

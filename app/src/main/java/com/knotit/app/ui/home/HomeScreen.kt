@@ -11,7 +11,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,12 +43,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,12 +63,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -104,9 +113,22 @@ fun HomeScreen(
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
 
     var editor by remember { mutableStateOf<EditorRequest?>(null) }
     var detailLogId by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteEvent by remember { mutableStateOf<EventEntity?>(null) }
+
+    // Local reorderable card list synced with Room state, supporting long-press drag-to-reorder
+    var displayCards by remember { mutableStateOf(state.cards) }
+    var draggingEventId by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(state.cards, draggingEventId) {
+        if (draggingEventId == null) {
+            displayCards = state.cards
+        }
+    }
 
     // Generous ~30% screen height Hero Banner that smoothly shrinks & disappears on scroll
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
@@ -146,7 +168,82 @@ fun HomeScreen(
     Box(modifier = modifier.fillMaxSize().background(colors.bgPrimary)) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                val key = item.key as? String
+                                key != null &&
+                                    key != "hero_banner" &&
+                                    key != "empty_state" &&
+                                    offset.y.toInt() in item.offset..(item.offset + item.size)
+                            }
+                            if (hit != null) {
+                                draggingEventId = hit.key as String
+                                dragOffsetY = 0f
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        onDrag = { change, dragAmount ->
+                            val activeId = draggingEventId ?: return@detectDragGesturesAfterLongPress
+                            change.consume()
+                            dragOffsetY += dragAmount.y
+
+                            val currentIdx = displayCards.indexOfFirst { it.event.id == activeId }
+                            if (currentIdx < 0) return@detectDragGesturesAfterLongPress
+
+                            val currentItemInfo = listState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.key == activeId }
+                            if (currentItemInfo != null) {
+                                val draggedCenter = currentItemInfo.offset + currentItemInfo.size / 2f + dragOffsetY
+                                val targetInfo = listState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                    val k = info.key as? String
+                                    k != null &&
+                                        k != activeId &&
+                                        k != "hero_banner" &&
+                                        k != "empty_state" &&
+                                        draggedCenter.toInt() in info.offset..(info.offset + info.size)
+                                }
+                                if (targetInfo != null) {
+                                    val targetIdx = displayCards.indexOfFirst { it.event.id == targetInfo.key }
+                                    if (targetIdx in displayCards.indices && targetIdx != currentIdx) {
+                                        val mutable = displayCards.toMutableList()
+                                        val moved = mutable.removeAt(currentIdx)
+                                        mutable.add(targetIdx, moved)
+                                        displayCards = mutable
+                                        dragOffsetY += (currentItemInfo.offset - targetInfo.offset)
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+
+                                // Auto-scroll near top/bottom viewport edges while dragging
+                                val viewportStart = listState.layoutInfo.viewportStartOffset
+                                val viewportEnd = listState.layoutInfo.viewportEndOffset
+                                val draggedTop = currentItemInfo.offset + dragOffsetY
+                                val draggedBottom = draggedTop + currentItemInfo.size
+                                when {
+                                    draggedTop < viewportStart + 140 -> scope.launch { listState.scrollBy(-18f) }
+                                    draggedBottom > viewportEnd - 180 -> scope.launch { listState.scrollBy(18f) }
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            if (draggingEventId != null) {
+                                val orderedIds = displayCards.map { it.event.id }
+                                draggingEventId = null
+                                dragOffsetY = 0f
+                                viewModel.reorder(orderedIds)
+                            }
+                        },
+                        onDragCancel = {
+                            draggingEventId = null
+                            dragOffsetY = 0f
+                            displayCards = state.cards
+                        },
+                    )
+                },
             contentPadding = PaddingValues(bottom = contentBottomPadding + 72.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -191,18 +288,30 @@ fun HomeScreen(
                 }
             }
 
-            items(state.cards, key = { it.event.id }) { card ->
+            items(displayCards, key = { it.event.id }) { card ->
                 val isExpanded = expanded[card.event.id] == true
+                val isDragging = draggingEventId == card.event.id
                 EventCard(
                     card = card,
                     state = state,
                     expanded = isExpanded,
+                    isDragging = isDragging,
                     onToggle = { expanded[card.event.id] = !isExpanded },
                     onTie = viewModel::tie,
                     onEdit = { editor = EditorRequest(it.id, null) },
+                    onDelete = { pendingDeleteEvent = it },
                     onAddChild = { editor = EditorRequest(null, card.event.id) },
-                    onMove = viewModel::move,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .zIndex(if (isDragging) 5f else 0f)
+                        .graphicsLayer {
+                            if (isDragging) {
+                                translationY = dragOffsetY
+                                scaleX = 1.02f
+                                scaleY = 1.02f
+                                alpha = 0.96f
+                            }
+                        },
                 )
             }
         }
@@ -312,6 +421,34 @@ fun HomeScreen(
             photoCompressor = viewModel.photoCompressor,
             logId = id,
             onDismiss = { detailLogId = null },
+        )
+    }
+    pendingDeleteEvent?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteEvent = null },
+            title = { Text("删除「${target.name}」？") },
+            text = {
+                Text(
+                    if (target.parentId != null) "该子项的所有记录将一并删除。"
+                    else "该事项、其子项及所有记录将一并删除。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteEvent = null
+                        expanded.remove(target.id)
+                        viewModel.deleteEvent(target.id)
+                    }
+                ) {
+                    Text("删除", color = colors.sealRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteEvent = null }) {
+                    Text("保留")
+                }
+            },
         )
     }
 }
@@ -534,146 +671,164 @@ private fun HomePill(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EventCard(
     card: EventCardState,
     state: HomeUiState,
     expanded: Boolean,
+    isDragging: Boolean,
     onToggle: () -> Unit,
     onTie: (EventEntity) -> Unit,
     onEdit: (EventEntity) -> Unit,
+    onDelete: (EventEntity) -> Unit,
     onAddChild: () -> Unit,
-    onMove: (EventEntity, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
     val accent = KnotPalette.colorFor(card.event.colorKey, colors.isDark)
-    var menuOpen by remember { mutableStateOf(false) }
     val slots = remember(card.weekRollup, state.weekStart, state.weekStartDay, colors.isDark, state.today) {
         KnotVisualMapper.weekSlots(state.weekStart, card.weekRollup, state.weekStartDay, colors.isDark, state.today)
     }
 
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .combinedClickable(onClick = onToggle, onLongClick = { menuOpen = true })
-        ) {
-            SoftPaperCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = modifier
+            .then(
+                if (isDragging) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = colors.textPrimary.copy(alpha = 0.14f),
+                        spotColor = colors.textPrimary.copy(alpha = 0.18f),
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onToggle),
+    ) {
+        SoftPaperCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.width(10.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
-                    Spacer(Modifier.width(10.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        Text(
+                            text = card.event.name,
+                            style = typography.cardTitle,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (card.children.isNotEmpty()) {
                             Text(
-                                text = card.event.name,
-                                style = typography.cardTitle,
-                                color = colors.textPrimary,
+                                text = if (expanded) "${card.children.size}项 ▴" else "${card.children.size}项 ▾",
+                                style = typography.caption,
+                                color = colors.textMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            if (card.children.isNotEmpty()) {
+                        }
+                    }
+                    Text(
+                        text = card.status,
+                        style = typography.bodySmall,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                TieButton("系结", accent, onClick = { onTie(card.event) })
+            }
+            Spacer(Modifier.height(12.dp))
+            WeekRopeCanvas(slots = slots, showHeader = false, backgroundColor = Color.Transparent)
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.textPrimary.copy(alpha = 0.04f))
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    card.children.forEachIndexed { idx, child ->
+                        val childAccent = KnotPalette.colorFor(child.event.colorKey, colors.isDark)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onEdit(child.event) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(childAccent))
+                            Spacer(Modifier.width(10.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
                                 Text(
-                                    text = if (expanded) "${card.children.size}项 ▴" else "${card.children.size}项 ▾",
+                                    text = child.event.name,
+                                    style = typography.body,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = child.status,
                                     style = typography.caption,
                                     color = colors.textMuted,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            Spacer(Modifier.width(10.dp))
+                            TieButton("系结", childAccent, onClick = { onTie(child.event) }, height = 30.dp)
                         }
-                        Text(
-                            text = card.status,
-                            style = typography.bodySmall,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    TieButton("系结", accent, onClick = { onTie(card.event) })
-                }
-                Spacer(Modifier.height(12.dp))
-                WeekRopeCanvas(slots = slots, showHeader = false, backgroundColor = Color.Transparent)
-
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.textPrimary.copy(alpha = 0.04f))
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        card.children.forEachIndexed { idx, child ->
-                            val childAccent = KnotPalette.colorFor(child.event.colorKey, colors.isDark)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .combinedClickable(onClick = {}, onLongClick = { onEdit(child.event) })
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.size(9.dp).clip(CircleShape).background(childAccent))
-                                Spacer(Modifier.width(10.dp))
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(1.dp),
-                                ) {
-                                    Text(
-                                        text = child.event.name,
-                                        style = typography.body,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = child.status,
-                                        style = typography.caption,
-                                        color = colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                TieButton("系结", childAccent, onClick = { onTie(child.event) }, height = 30.dp)
-                            }
-                            if (idx < card.children.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = colors.cardHairline,
-                                )
-                            }
-                        }
-                        if (card.children.isNotEmpty()) {
+                        if (idx < card.children.lastIndex) {
                             HorizontalDivider(
                                 thickness = 0.5.dp,
                                 color = colors.cardHairline,
                             )
                         }
+                    }
+                    if (card.children.isNotEmpty()) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = colors.cardHairline,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .weight(1f)
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(onClick = onAddChild),
-                            contentAlignment = Alignment.Center,
+                                .clickable(onClick = onAddChild)
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
                                 text = "+ 添加子项",
@@ -682,16 +837,37 @@ private fun EventCard(
                                 maxLines = 1,
                             )
                         }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable { onEdit(card.event) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "编辑事项",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable { onDelete(card.event) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "删除事项",
+                                tint = colors.sealRed.copy(alpha = 0.85f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(text = { Text("编辑") }, onClick = { menuOpen = false; onEdit(card.event) })
-            DropdownMenuItem(text = { Text("添加子项") }, onClick = { menuOpen = false; onAddChild() })
-            DropdownMenuItem(text = { Text("上移") }, onClick = { menuOpen = false; onMove(card.event, -1) })
-            DropdownMenuItem(text = { Text("下移") }, onClick = { menuOpen = false; onMove(card.event, 1) })
         }
     }
 }

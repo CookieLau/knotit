@@ -1,5 +1,6 @@
 package com.knotit.app.ui.components
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -53,6 +54,8 @@ data class KnotToastState(
     val eventName: String,
     val mode: KnotToastMode,
     val accentColor: Color? = null,
+    val durationMs: Long = 3000L,
+    val expiresAtElapsedMs: Long = SystemClock.elapsedRealtime() + durationMs,
 )
 
 /**
@@ -82,12 +85,20 @@ fun UndoKnotToast(
 
     LaunchedEffect(state?.id) {
         if (state != null) {
-            progress.snapTo(1f)
-            progress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = durationMs, easing = LinearEasing),
-            )
-            currentOnDismiss()
+            val totalMs = state.durationMs.coerceAtLeast(1L)
+            val remainingMs = (state.expiresAtElapsedMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            if (remainingMs <= 0L) {
+                progress.snapTo(0f)
+                currentOnDismiss()
+            } else {
+                val startFraction = (remainingMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+                progress.snapTo(startFraction)
+                progress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = remainingMs.toInt(), easing = LinearEasing),
+                )
+                currentOnDismiss()
+            }
         }
     }
 

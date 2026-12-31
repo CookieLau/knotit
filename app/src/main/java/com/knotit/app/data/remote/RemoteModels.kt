@@ -5,11 +5,14 @@ import com.knotit.app.data.local.KnotLogEntity
 import com.knotit.app.data.local.KnotPhotoEntity
 import com.knotit.app.data.local.PhotoCompressor
 import com.knotit.app.data.local.SyncStatus
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.OffsetDateTime
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RemoteProfile(
     val id: String,
@@ -17,39 +20,42 @@ data class RemoteProfile(
     @SerialName("updated_at") val updatedAt: String
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RemoteEvent(
     val id: String,
     @SerialName("user_id") val userId: String,
-    @SerialName("parent_id") val parentId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("parent_id") val parentId: String? = null,
     val name: String,
     @SerialName("color_key") val colorKey: String,
     @SerialName("cadence_type") val cadenceType: String,
-    @SerialName("threshold_days") val thresholdDays: Int? = null,
-    @SerialName("anchor_date") val anchorDate: String? = null,
-    @SerialName("remind_advance_days") val remindAdvanceDays: Int = 0,
-    @SerialName("reminder_enabled") val reminderEnabled: Boolean = false,
-    @SerialName("sort_order") val sortOrder: Int = 0,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("threshold_days") val thresholdDays: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("anchor_date") val anchorDate: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("remind_advance_days") val remindAdvanceDays: Int = 0,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("reminder_enabled") val reminderEnabled: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("sort_order") val sortOrder: Int = 0,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("deleted_at") val deletedAt: String? = null
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RemoteKnotLog(
     val id: String,
     @SerialName("user_id") val userId: String,
     @SerialName("event_id") val eventId: String,
     @SerialName("occurred_at") val occurredAt: String,
-    @SerialName("ended_at") val endedAt: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("ended_at") val endedAt: String? = null,
     @SerialName("local_date") val localDate: String,
-    @SerialName("pending_sub_selection") val pendingSubSelection: Boolean = false,
-    val note: String = "",
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("pending_sub_selection") val pendingSubSelection: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val note: String = "",
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("deleted_at") val deletedAt: String? = null
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RemoteKnotPhoto(
     val id: String,
@@ -59,10 +65,10 @@ data class RemoteKnotPhoto(
     @SerialName("size_bytes") val sizeBytes: Int,
     val width: Int,
     val height: Int,
-    @SerialName("sort_order") val sortOrder: Int = 0,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("sort_order") val sortOrder: Int = 0,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) @SerialName("deleted_at") val deletedAt: String? = null
 )
 
 internal object TimestampCodec {

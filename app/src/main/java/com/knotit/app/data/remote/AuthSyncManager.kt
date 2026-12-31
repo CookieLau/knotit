@@ -2,6 +2,7 @@ package com.knotit.app.data.remote
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.knotit.app.BuildConfig
 import com.knotit.app.data.local.KnotDatabase
 import com.knotit.app.data.local.PhotoCompressor
@@ -434,11 +435,17 @@ class AuthSyncManager(
                     pulledLogs = pulledLogs,
                     pulledPhotos = pulledPhotos
                 )
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Log.e("AuthSyncManager", "syncNow failed", e)
                 // Graceful offline / Supabase free-tier 7-day pause handling:
                 // Keep all local PENDING rows intact and surface a gentle message.
-                preferencesRepository.setLastSyncMessage(OFFLINE_MESSAGE)
-                SyncResult.OfflineOrPaused(OFFLINE_MESSAGE)
+                val msg = if (e is UnknownHostException || e is ConnectException || e is SocketTimeoutException) {
+                    OFFLINE_MESSAGE
+                } else {
+                    "云端同步遇到问题（${e.message?.take(60) ?: "请稍后重试"}），本地记录已安全保存"
+                }
+                preferencesRepository.setLastSyncMessage(msg)
+                SyncResult.OfflineOrPaused(msg)
             }
         }
     }

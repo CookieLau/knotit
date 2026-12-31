@@ -97,7 +97,7 @@ fun EventEditorSheet(
     var ready by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var colorKey by remember { mutableStateOf("") }
-    var cadence by remember { mutableStateOf(if (parentId != null) CadenceType.INHERIT else CadenceType.CONTINUOUS) }
+    var cadence by remember { mutableStateOf(if (parentId != null) CadenceType.INHERIT else CadenceType.NONE) }
     var threshold by remember { mutableStateOf("") }
     var anchor by remember { mutableStateOf("") }
     var advance by remember { mutableStateOf("") }
@@ -125,7 +125,9 @@ fun EventEditorSheet(
                 effectiveParentId = loadedEvent.parentId
                 name = loadedEvent.name
                 colorKey = loadedEvent.colorKey
-                cadence = CadenceType.fromString(loadedEvent.cadenceType)
+                cadence = CadenceType.fromString(loadedEvent.cadenceType).let { raw ->
+                    if (raw == CadenceType.OBSERVATION || raw == CadenceType.ANNIVERSARY) CadenceType.NONE else raw
+                }
                 threshold = loadedEvent.thresholdDays?.toString().orEmpty()
                 anchor = loadedEvent.anchorDate.orEmpty()
                 advance = if (loadedEvent.remindAdvanceDays > 0) loadedEvent.remindAdvanceDays.toString() else ""
@@ -152,7 +154,7 @@ fun EventEditorSheet(
             effectiveParentId = parentId
             name = ""
             colorKey = ColorAllocator.allocateNext(allEventColors)
-            cadence = if (parentId != null) CadenceType.INHERIT else CadenceType.CONTINUOUS
+            cadence = if (parentId != null) CadenceType.INHERIT else CadenceType.NONE
             threshold = ""
             anchor = ""
             advance = ""
@@ -176,9 +178,9 @@ fun EventEditorSheet(
 
     val isChild = effectiveParentId != null
     val cadenceOptions = if (isChild) {
-        listOf(CadenceType.INHERIT, CadenceType.CONTINUOUS, CadenceType.PERIODIC, CadenceType.OBSERVATION, CadenceType.ANNIVERSARY)
+        listOf(CadenceType.INHERIT, CadenceType.NONE, CadenceType.CONTINUOUS, CadenceType.PERIODIC)
     } else {
-        listOf(CadenceType.CONTINUOUS, CadenceType.PERIODIC, CadenceType.OBSERVATION, CadenceType.ANNIVERSARY)
+        listOf(CadenceType.NONE, CadenceType.CONTINUOUS, CadenceType.PERIODIC)
     }
 
     val hasUnsavedChanges = ready && initialSnapshot?.let { snap ->
@@ -236,8 +238,9 @@ fun EventEditorSheet(
                             CadenceType.PERIODIC -> 30
                             else -> null
                         }
-                    val adv = advance.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
-                    val thFinal = if (cadence == CadenceType.CONTINUOUS || cadence == CadenceType.PERIODIC) th else null
+                    val adv = 0
+                    val thFinal = if (cadence.supportsReminder) th else null
+                    val effectiveReminder = reminder && cadence.supportsReminder
                     val childInputs = subEventDrafts
                         .filter { it.name.isNotBlank() }
                         .map { ChildEventInput(existingId = it.existingId, name = it.name, colorKey = it.colorKey) }
@@ -249,9 +252,9 @@ fun EventEditorSheet(
                                 colorKey = colorKey.ifBlank { null },
                                 cadenceType = cadence,
                                 thresholdDays = thFinal,
-                                anchorDate = if (cadence == CadenceType.ANNIVERSARY) parsedAnchor() else null,
+                                anchorDate = null,
                                 remindAdvanceDays = adv,
-                                reminderEnabled = reminder,
+                                reminderEnabled = effectiveReminder,
                                 children = childInputs,
                             )
                         } else {
@@ -261,9 +264,9 @@ fun EventEditorSheet(
                                 colorKey = colorKey.ifBlank { null },
                                 cadenceType = cadence,
                                 thresholdDays = thFinal,
-                                anchorDate = if (cadence == CadenceType.ANNIVERSARY) parsedAnchor() else null,
+                                anchorDate = null,
                                 remindAdvanceDays = adv,
-                                reminderEnabled = reminder,
+                                reminderEnabled = effectiveReminder,
                             )
                         }
                     } else {
@@ -272,9 +275,9 @@ fun EventEditorSheet(
                             colorKey = colorKey.ifBlank { e.colorKey },
                             cadenceType = cadence.wireValue,
                             thresholdDays = thFinal,
-                            anchorDate = if (cadence == CadenceType.ANNIVERSARY) parsedAnchor() else null,
+                            anchorDate = null,
                             remindAdvanceDays = adv,
-                            reminderEnabled = reminder,
+                            reminderEnabled = effectiveReminder,
                         )
                         if (!isChild) {
                             repository.updateEventWithChildren(
@@ -351,7 +354,7 @@ fun EventEditorSheet(
                 showNames = false,
             )
 
-            SheetLabel("节律")
+            SheetLabel("节律（可选）")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -361,7 +364,10 @@ fun EventEditorSheet(
                         text = type.displayNameZh,
                         selected = cadence == type,
                         accent = accentColor,
-                        onClick = { cadence = type },
+                        onClick = {
+                            cadence = type
+                            if (!type.supportsReminder) reminder = false
+                        },
                     )
                 }
             }
@@ -379,25 +385,14 @@ fun EventEditorSheet(
                     placeholder = "周期天数（默认 30）",
                     keyboardType = KeyboardType.Number,
                 )
-                CadenceType.ANNIVERSARY -> {
-                    SoftTextField(
-                        value = anchor,
-                        onValueChange = { anchor = it.filter { c -> c.isDigit() || c == '-' }.take(10) },
-                        placeholder = "锚点日期 MM-DD 或 YYYY-MM-DD",
-                    )
-                    SoftTextField(
-                        value = advance,
-                        onValueChange = { advance = it.filter(Char::isDigit).take(2) },
-                        placeholder = "提前提醒天数（默认 0）",
-                        keyboardType = KeyboardType.Number,
-                    )
-                }
                 else -> Unit
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("到期提醒", style = typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                Switch(checked = reminder, onCheckedChange = { reminder = it })
+            if (cadence.supportsReminder) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("到期提醒", style = typography.body, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    Switch(checked = reminder, onCheckedChange = { reminder = it })
+                }
             }
 
             // 2nd-level sub-events section for 1st-level events

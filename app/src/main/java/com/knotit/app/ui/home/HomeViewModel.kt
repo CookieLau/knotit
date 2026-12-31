@@ -102,18 +102,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { repository.resolvePendingSubSelection(logId, chosenEventId) }
     }
 
-    fun move(event: EventEntity, delta: Int) {
+    fun reorder(orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
         viewModelScope.launch {
-            val siblings = repository.getAllActiveEvents()
-                .filter { it.parentId == event.parentId }
-                .sortedBy { it.sortOrder }
-                .map { it.id }
-                .toMutableList()
-            val i = siblings.indexOf(event.id)
-            val j = i + delta
-            if (i < 0 || j !in siblings.indices) return@launch
-            siblings[i] = siblings[j].also { siblings[j] = siblings[i] }
-            repository.reorderEvents(siblings)
+            repository.reorderEvents(orderedIds)
+        }
+    }
+
+    fun deleteEvent(eventId: String) {
+        viewModelScope.launch {
+            repository.deleteEvent(eventId)
         }
     }
 

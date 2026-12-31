@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,7 +56,7 @@ import java.util.Locale
  *
  * - Tap outside / back dismisses directly.
  * - Tap a row -> opens [LogDetailSheet].
- * - Tap `解结` -> explicit confirmation dialog (`确认解开此结？`).
+ * - Tap `解结` -> immediately unties with symmetrical 3s undo toast (no confirmation dialog).
  *   - If it is the last log of the day, delegates to [onUntieLog] and dismisses the sheet so the
  *     parent screen renders [UndoKnotToast] cleanly without being obscured.
  *   - If other logs remain, unties via a sheet-scoped [KnotToastController] and renders
@@ -96,7 +94,6 @@ fun DayLogsSheet(
 
     var detailLogId by remember { mutableStateOf<String?>(null) }
     var previewPhotoUri by remember { mutableStateOf<String?>(null) }
-    var pendingUntieLog by remember { mutableStateOf<KnotLogEntity?>(null) }
     var hadLogs by remember { mutableStateOf(false) }
 
     LaunchedEffect(logs.size, sheetToast) {
@@ -183,7 +180,15 @@ fun DayLogsSheet(
                                 color = colors.textMuted,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { pendingUntieLog = log }
+                                    .clickable {
+                                        val isLastLog = logs.size <= 1
+                                        if (isLastLog) {
+                                            onUntieLog(log)
+                                            onDismiss()
+                                        } else {
+                                            sheetToastController.untie(log, displayName.ifBlank { "此结" })
+                                        }
+                                    }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
@@ -224,37 +229,6 @@ fun DayLogsSheet(
                     .padding(bottom = 12.dp),
             )
         }
-    }
-
-    pendingUntieLog?.let { targetLog ->
-        val displayName = formatEventName(targetLog).ifBlank { "此结" }
-        val timeText = formatLogTime(targetLog)
-        AlertDialog(
-            onDismissRequest = { pendingUntieLog = null },
-            title = { Text("确认解开此结？") },
-            text = { Text("将解开「$displayName」（$timeText），解开后 3 秒内可撤销。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingUntieLog = null
-                        val isLastLog = logs.size <= 1
-                        if (isLastLog) {
-                            onUntieLog(targetLog)
-                            onDismiss()
-                        } else {
-                            sheetToastController.untie(targetLog, displayName)
-                        }
-                    }
-                ) {
-                    Text("确认解结", color = colors.sealRed)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingUntieLog = null }) {
-                    Text("取消")
-                }
-            },
-        )
     }
 
     detailLogId?.let { id ->

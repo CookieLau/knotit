@@ -1,11 +1,14 @@
 package com.knotit.app.ui.sheets
 
+import android.os.SystemClock
 import com.knotit.app.data.local.EventEntity
 import com.knotit.app.data.local.KnotLogEntity
 import com.knotit.app.data.repository.KnotRepository
 import com.knotit.app.ui.components.KnotToastMode
 import com.knotit.app.ui.components.KnotToastState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -13,10 +16,13 @@ import java.util.UUID
 
 /**
  * Shared Tie / Untie + symmetric 3s undo logic used by Home and Calendar.
+ * Owns its own real-time 3000ms auto-dismiss timer so switching bottom tabs
+ * never resets or resurrects an expired toast.
  */
 class KnotToastController(
     private val repository: KnotRepository,
     private val scope: CoroutineScope,
+    private val durationMs: Long = 3000L,
 ) {
     private data class ToastAction(
         val toastId: String,
@@ -31,8 +37,28 @@ class KnotToastController(
     @Volatile
     private var activeAction: ToastAction? = null
 
+    private var autoDismissJob: Job? = null
+
     /** LogId of the most recent tie (for `补充细节`). */
     val lastTiedLogId: String? get() = activeAction?.logId
+
+    private fun showToast(toastId: String, eventName: String, mode: KnotToastMode) {
+        autoDismissJob?.cancel()
+        val expiresAt = SystemClock.elapsedRealtime() + durationMs
+        _toast.value = KnotToastState(
+            id = toastId,
+            eventName = eventName,
+            mode = mode,
+            durationMs = durationMs,
+            expiresAtElapsedMs = expiresAt,
+        )
+        autoDismissJob = scope.launch {
+            delay(durationMs)
+            if (_toast.value?.id == toastId) {
+                _toast.value = null
+            }
+        }
+    }
 
     fun tie(event: EventEntity) {
         scope.launch {
@@ -44,7 +70,7 @@ class KnotToastController(
                 deletedAt = null,
                 mode = KnotToastMode.TIE,
             )
-            _toast.value = KnotToastState(toastId, event.name, KnotToastMode.TIE)
+            showToast(toastId, event.name, KnotToastMode.TIE)
         }
     }
 
@@ -58,13 +84,14 @@ class KnotToastController(
                 deletedAt = deletedAt,
                 mode = KnotToastMode.UNTIE,
             )
-            _toast.value = KnotToastState(toastId, eventName, KnotToastMode.UNTIE)
+            showToast(toastId, eventName, KnotToastMode.UNTIE)
         }
     }
 
     fun undo() {
         val state = _toast.value ?: return
         val action = activeAction?.takeIf { it.toastId == state.id } ?: return
+        autoDismissJob?.cancel()
         _toast.value = null
         activeAction = null
         scope.launch {
@@ -76,6 +103,7 @@ class KnotToastController(
     }
 
     fun dismiss() {
+        autoDismissJob?.cancel()
         _toast.value = null
     }
 }

@@ -247,16 +247,16 @@ class KnotDatabaseUpsertTest {
         val prefs = UserPreferencesRepository(context)
         prefs.setInitialDemoSeeded(false)
 
-        // 1st call on empty DB seeds 4 top-level events + 2 children + 6 logs
+        // 1st call on empty DB seeds 2 top-level demo events + 2 children + 4 logs
         assertTrue(repository.seedInitialDemoDataIfNeeded())
         assertTrue(prefs.getPreferences().hasSeededInitialDemo)
-        assertEquals(6, repository.getAllActiveEvents().size)
-        assertEquals(6, repository.getAllActiveLogs().size)
+        assertEquals(4, repository.getAllActiveEvents().size)
+        assertEquals(4, repository.getAllActiveLogs().size)
 
         // 2nd call is a no-op
         assertFalse(repository.seedInitialDemoDataIfNeeded())
-        assertEquals(6, repository.getAllActiveEvents().size)
-        assertEquals(6, repository.getAllActiveLogs().size)
+        assertEquals(4, repository.getAllActiveEvents().size)
+        assertEquals(4, repository.getAllActiveLogs().size)
 
         // User deletes all events -> subsequent calls must NEVER re-seed
         repository.getAllActiveEvents()

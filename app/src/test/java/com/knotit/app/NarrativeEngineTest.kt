@@ -91,7 +91,7 @@ class NarrativeEngineTest {
             today = today
         )
 
-        assertTrue(prompts.size >= 4)
+        assertTrue(prompts.size >= 3)
         assertEquals(NarrativePriority.P0_PENDING_SUB_SELECTION, prompts[0].priority)
         val p0 = prompts[0] as NarrativePrompt.PendingSubSelection
         assertEquals("pendingLog", p0.logId)
@@ -101,10 +101,7 @@ class NarrativeEngineTest {
 
         assertEquals(NarrativePriority.P1_REMINDER_DUE, prompts[1].priority)
         assertTrue(prompts[1].message.contains("换猫砂"))
-
-        assertEquals(NarrativePriority.P2_MILESTONE, prompts[2].priority)
-        assertTrue(prompts[2].message.contains("皮肤过敏"))
-        assertTrue(prompts[2].message.contains("60"))
+        assertFalse(prompts.any { it.message.contains("平安度过") })
 
         assertEquals(NarrativePriority.P3_WELCOME, prompts.last().priority)
         assertTrue(prompts.last().message.contains("子墨"))
@@ -214,10 +211,8 @@ class NarrativeEngineTest {
         )
 
         val reminders = prompts.filterIsInstance<NarrativePrompt.ReminderDue>()
-        assertEquals(3, reminders.size)
+        assertEquals(1, reminders.size)
         assertTrue(reminders.any { it.event.id == "reading" && it.message.contains("空了 4 天") })
-        assertTrue(reminders.any { it.event.id == "anniv_today" && it.message.contains("今天是「结婚纪念日」") })
-        assertTrue(reminders.any { it.event.id == "anniv_soon" && it.message.contains("还有 2 天") })
     }
 
     @Test

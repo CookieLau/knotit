@@ -36,22 +36,22 @@ object CadenceCalculator {
         val rawCadence = CadenceType.fromString(event.cadenceType)
         if (rawCadence == CadenceType.INHERIT && parent != null) {
             val parentCadence = CadenceType.fromString(parent.cadenceType)
-                .let { if (it == CadenceType.INHERIT) CadenceType.CONTINUOUS else it }
+                .let { if (it == CadenceType.INHERIT) CadenceType.NONE else it }
             return EffectiveConfig(
                 cadenceType = parentCadence,
                 thresholdDays = parent.thresholdDays,
                 anchorDate = parent.anchorDate,
                 remindAdvanceDays = parent.remindAdvanceDays,
-                reminderEnabled = parent.reminderEnabled
+                reminderEnabled = parent.reminderEnabled && parentCadence.supportsReminder
             )
         }
-        val effective = if (rawCadence == CadenceType.INHERIT) CadenceType.CONTINUOUS else rawCadence
+        val effective = if (rawCadence == CadenceType.INHERIT) CadenceType.NONE else rawCadence
         return EffectiveConfig(
             cadenceType = effective,
             thresholdDays = event.thresholdDays,
             anchorDate = event.anchorDate,
             remindAdvanceDays = event.remindAdvanceDays,
-            reminderEnabled = event.reminderEnabled
+            reminderEnabled = event.reminderEnabled && effective.supportsReminder
         )
     }
 
@@ -73,7 +73,22 @@ object CadenceCalculator {
         val daysSinceLast = lastDate?.let { ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0) }
 
         return when (config.cadenceType) {
-            CadenceType.CONTINUOUS, CadenceType.INHERIT -> {
+            CadenceType.NONE, CadenceType.INHERIT, CadenceType.OBSERVATION -> {
+                val text = when (daysSinceLast) {
+                    null -> "尚未系结"
+                    0 -> "今日已系"
+                    else -> "距上次 $daysSinceLast 天"
+                }
+                CadenceSummary(
+                    effectiveCadence = CadenceType.NONE,
+                    primaryStatusText = text,
+                    daysSinceLast = daysSinceLast,
+                    isDueForReminder = false,
+                    peacefulMilestoneDays = null
+                )
+            }
+
+            CadenceType.CONTINUOUS -> {
                 val streak = computeCurrentStreak(activeDates, today)
                 val threshold = config.thresholdDays
                 val isDue = config.reminderEnabled &&
@@ -85,8 +100,8 @@ object CadenceCalculator {
                 val text = when {
                     lastDate == null -> "尚未系结"
                     streak > 0 && (threshold == null || daysSinceLast == null || daysSinceLast < threshold) ->
-                        "已连续系结 $streak 天"
-                    daysSinceLast == 0 -> "已连续系结 ${streak.coerceAtLeast(1)} 天"
+                        "已连续 $streak 天"
+                    daysSinceLast == 0 -> "已连续 ${streak.coerceAtLeast(1)} 天"
                     else -> "距上次 $daysSinceLast 天"
                 }
 
@@ -113,8 +128,9 @@ object CadenceCalculator {
                     val remaining = period - daysSinceLast
                     val overdue = if (remaining < 0) -remaining else 0
                     val text = when {
+                        daysSinceLast == 0 && remaining > 0 -> "今日已系 · 还有 $remaining 天到期"
                         remaining > 0 -> "距上次 $daysSinceLast 天 · 还有 $remaining 天到期"
-                        remaining == 0 -> "距上次 $daysSinceLast 天 · 今日到期"
+                        remaining == 0 -> "今日到期"
                         else -> "已超期 $overdue 天"
                     }
                     val isDue = config.reminderEnabled && daysSinceLast >= period
@@ -127,22 +143,6 @@ object CadenceCalculator {
                         isDueForReminder = isDue
                     )
                 }
-            }
-
-            CadenceType.OBSERVATION -> {
-                val milestone = daysSinceLast?.takeIf { it in OBSERVATION_MILESTONES }
-                val text = if (daysSinceLast == null) {
-                    "暂无记录"
-                } else {
-                    "距上次已平安度过 $daysSinceLast 天"
-                }
-                CadenceSummary(
-                    effectiveCadence = CadenceType.OBSERVATION,
-                    primaryStatusText = text,
-                    daysSinceLast = daysSinceLast,
-                    isDueForReminder = false,
-                    peacefulMilestoneDays = milestone
-                )
             }
 
             CadenceType.ANNIVERSARY -> {

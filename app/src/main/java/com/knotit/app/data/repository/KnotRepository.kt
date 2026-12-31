@@ -53,8 +53,9 @@ class KnotRepository(
         }
 
         /**
-         * Builds the 4 intuitive first-launch demo events covering all four cadence types
-         * and multi-color child-event aggregation, together with realistic recent knots.
+         * Builds clearly labeled first-launch Demo items so new users immediately understand
+         * multi-color sub-item roll-ups and optional cadence without confusing demo entries
+         * for personal data.
          */
         internal fun buildInitialDemoSeedData(
             today: LocalDate = LocalDate.now(),
@@ -65,35 +66,31 @@ class KnotRepository(
             fun epochOf(date: LocalDate, hour: Int, minute: Int = 0): Long =
                 date.atTime(hour, minute).atZone(zoneId).toInstant().toEpochMilli()
 
-            val fitnessId = UUID.randomUUID().toString()
-            val strengthId = UUID.randomUUID().toString()
-            val cardioId = UUID.randomUUID().toString()
-            val catLitterId = UUID.randomUUID().toString()
-            val allergyId = UUID.randomUUID().toString()
-            val anniversaryId = UUID.randomUUID().toString()
-
-            val anniversaryAnchor = today.minusYears(1).plusDays(52).format(LOCAL_DATE_FORMATTER)
+            val habitDemoId = UUID.randomUUID().toString()
+            val subAId = UUID.randomUUID().toString()
+            val subBId = UUID.randomUUID().toString()
+            val periodicDemoId = UUID.randomUUID().toString()
 
             val events = listOf(
                 EventEntity(
-                    id = fitnessId,
+                    id = habitDemoId,
                     userId = userId,
                     parentId = null,
-                    name = "健身",
+                    name = "示例 · 习惯养成",
                     colorKey = "01", // 赭石
                     cadenceType = CadenceType.CONTINUOUS.wireValue,
                     thresholdDays = 2,
-                    reminderEnabled = true,
+                    reminderEnabled = false,
                     sortOrder = 0,
                     createdAt = nowMillis,
                     updatedAt = nowMillis,
                     syncStatus = SyncStatus.PENDING
                 ),
                 EventEntity(
-                    id = strengthId,
+                    id = subAId,
                     userId = userId,
-                    parentId = fitnessId,
-                    name = "力量训练",
+                    parentId = habitDemoId,
+                    name = "示例子项 A",
                     colorKey = "03", // 靛青
                     cadenceType = CadenceType.INHERIT.wireValue,
                     sortOrder = 0,
@@ -102,10 +99,10 @@ class KnotRepository(
                     syncStatus = SyncStatus.PENDING
                 ),
                 EventEntity(
-                    id = cardioId,
+                    id = subBId,
                     userId = userId,
-                    parentId = fitnessId,
-                    name = "有氧跑步",
+                    parentId = habitDemoId,
+                    name = "示例子项 B",
                     colorKey = "02", // 竹青
                     cadenceType = CadenceType.INHERIT.wireValue,
                     sortOrder = 1,
@@ -114,43 +111,15 @@ class KnotRepository(
                     syncStatus = SyncStatus.PENDING
                 ),
                 EventEntity(
-                    id = catLitterId,
+                    id = periodicDemoId,
                     userId = userId,
                     parentId = null,
-                    name = "换猫砂",
+                    name = "示例 · 周期提醒",
                     colorKey = "05", // 姜黄
                     cadenceType = CadenceType.PERIODIC.wireValue,
                     thresholdDays = 14,
-                    reminderEnabled = true,
-                    sortOrder = 1,
-                    createdAt = nowMillis,
-                    updatedAt = nowMillis,
-                    syncStatus = SyncStatus.PENDING
-                ),
-                EventEntity(
-                    id = allergyId,
-                    userId = userId,
-                    parentId = null,
-                    name = "皮肤过敏",
-                    colorKey = "06", // 藕荷
-                    cadenceType = CadenceType.OBSERVATION.wireValue,
                     reminderEnabled = false,
-                    sortOrder = 2,
-                    createdAt = nowMillis,
-                    updatedAt = nowMillis,
-                    syncStatus = SyncStatus.PENDING
-                ),
-                EventEntity(
-                    id = anniversaryId,
-                    userId = userId,
-                    parentId = null,
-                    name = "纪念日",
-                    colorKey = "04", // 胭脂
-                    cadenceType = CadenceType.ANNIVERSARY.wireValue,
-                    anchorDate = anniversaryAnchor,
-                    remindAdvanceDays = 3,
-                    reminderEnabled = true,
-                    sortOrder = 3,
+                    sortOrder = 1,
                     createdAt = nowMillis,
                     updatedAt = nowMillis,
                     syncStatus = SyncStatus.PENDING
@@ -160,14 +129,13 @@ class KnotRepository(
             val dayMinus2 = today.minusDays(2)
             val dayMinus1 = today.minusDays(1)
             val dayMinus5 = today.minusDays(5)
-            val dayMinus18 = today.minusDays(18)
 
             val logs = listOf(
-                // 健身子项：最近 3 天内 4 个不同颜色的示例结（含今日双色聚合与备注）
+                // 示例 · 习惯养成：近 3 天多色子项聚合示例
                 KnotLogEntity(
                     id = UUID.randomUUID().toString(),
                     userId = userId,
-                    eventId = strengthId,
+                    eventId = subAId,
                     occurredAt = epochOf(dayMinus2, 19, 0),
                     localDate = dayMinus2.format(LOCAL_DATE_FORMATTER),
                     createdAt = nowMillis,
@@ -177,7 +145,7 @@ class KnotRepository(
                 KnotLogEntity(
                     id = UUID.randomUUID().toString(),
                     userId = userId,
-                    eventId = cardioId,
+                    eventId = subBId,
                     occurredAt = epochOf(dayMinus1, 18, 30),
                     localDate = dayMinus1.format(LOCAL_DATE_FORMATTER),
                     createdAt = nowMillis,
@@ -187,42 +155,21 @@ class KnotRepository(
                 KnotLogEntity(
                     id = UUID.randomUUID().toString(),
                     userId = userId,
-                    eventId = strengthId,
-                    occurredAt = epochOf(today, 8, 0),
+                    eventId = subAId,
+                    occurredAt = epochOf(today, 9, 0),
                     localDate = today.format(LOCAL_DATE_FORMATTER),
+                    note = "这是一条示例记录，展开卡片可编辑或删除示例事项",
                     createdAt = nowMillis,
                     updatedAt = nowMillis,
                     syncStatus = SyncStatus.PENDING
                 ),
+                // 示例 · 周期提醒：5 天前 1 结 -> 距上次 5 天 · 还有 9 天到期
                 KnotLogEntity(
                     id = UUID.randomUUID().toString(),
                     userId = userId,
-                    eventId = cardioId,
-                    occurredAt = epochOf(today, 8, 45),
-                    localDate = today.format(LOCAL_DATE_FORMATTER),
-                    note = "核心 + 慢跑 5 公里",
-                    createdAt = nowMillis,
-                    updatedAt = nowMillis,
-                    syncStatus = SyncStatus.PENDING
-                ),
-                // 换猫砂：5 天前 1 结 -> 距上次 5 天 · 还有 9 天到期
-                KnotLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    eventId = catLitterId,
+                    eventId = periodicDemoId,
                     occurredAt = epochOf(dayMinus5, 10, 0),
                     localDate = dayMinus5.format(LOCAL_DATE_FORMATTER),
-                    createdAt = nowMillis,
-                    updatedAt = nowMillis,
-                    syncStatus = SyncStatus.PENDING
-                ),
-                // 皮肤过敏：18 天前 1 结 -> 距上次已平安度过 18 天
-                KnotLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    eventId = allergyId,
-                    occurredAt = epochOf(dayMinus18, 21, 0),
-                    localDate = dayMinus18.format(LOCAL_DATE_FORMATTER),
                     createdAt = nowMillis,
                     updatedAt = nowMillis,
                     syncStatus = SyncStatus.PENDING

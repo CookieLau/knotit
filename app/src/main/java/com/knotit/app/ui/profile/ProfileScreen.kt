@@ -1,13 +1,9 @@
 package com.knotit.app.ui.profile
 
-import android.Manifest
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,7 +27,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -112,10 +107,6 @@ fun ProfileScreen(
     }
     val importDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importBackup)
-    }
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) viewModel.setRemindersEnabled(true)
-        else viewModel.reportSignInProblem("未授予通知权限，提醒暂不可用（可在系统设置中开启）")
     }
 
     fun signInWithGoogle() {
@@ -215,7 +206,7 @@ fun ProfileScreen(
                     InfoRow("上次同步", formatSyncTime(prefs.lastSyncTimestamp))
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton("立即同步", enabled = !busy, primary = true) { viewModel.syncNow() }
+                        PillButton(if (busy) "正在同步…" else "立即同步", enabled = !busy, primary = true) { viewModel.syncNow() }
                         PillButton("登出", enabled = !busy) { showSignOut = true }
                     }
                 } else {
@@ -268,33 +259,6 @@ fun ProfileScreen(
                     selected = prefs.themeMode,
                     onSelect = viewModel::setTheme,
                 )
-                HairlineDivider()
-                SwitchRow("每日温和提醒", prefs.remindersEnabled) { on ->
-                    if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else viewModel.setRemindersEnabled(on)
-                }
-                if (prefs.remindersEnabled) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            TimePickerDialog(
-                                context,
-                                { _, h, m -> viewModel.setReminderTime(h, m) },
-                                prefs.dailyReminderHour, prefs.dailyReminderMinute, true,
-                            ).show()
-                        }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("提醒时间", style = type.body, color = colors.textSecondary, modifier = Modifier.weight(1f))
-                        Text(
-                            "%02d:%02d".format(prefs.dailyReminderHour, prefs.dailyReminderMinute),
-                            style = type.body, color = colors.textPrimary,
-                        )
-                    }
-                }
                 HairlineDivider()
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("语言", style = type.body, color = colors.textSecondary, modifier = Modifier.weight(1f))

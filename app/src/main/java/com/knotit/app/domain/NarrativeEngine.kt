@@ -107,7 +107,7 @@ object NarrativeEngine {
             )
         }
 
-        // P1: Due/overdue/streak reminders
+        // P1: Due/overdue/streak reminders (only CONTINUOUS and PERIODIC)
         for ((event, summary) in summaries) {
             if (!summary.isDueForReminder) continue
             val msg = when (summary.effectiveCadence) {
@@ -115,34 +115,16 @@ object NarrativeEngine {
                     val days = summary.daysSinceLast ?: 0
                     "距离上一次「${event.name}」已经 $days 天了，今天要系个新结吗？"
                 }
-                CadenceType.CONTINUOUS, CadenceType.INHERIT -> {
+                CadenceType.CONTINUOUS -> {
                     val days = summary.daysSinceLast ?: 0
                     "「${event.name}」的绳子空了 $days 天，今天动一动吧。"
                 }
-                CadenceType.ANNIVERSARY -> {
-                    val daysUntil = summary.daysUntilNextAnniversary ?: 0
-                    if (daysUntil == 0) {
-                        "今天是「${event.name}」，系上一结留作纪念吧。"
-                    } else {
-                        "距离「${event.name}」还有 $daysUntil 天，别忘了准备一份心意。"
-                    }
-                }
-                CadenceType.OBSERVATION -> continue
+                else -> continue
             }
             prompts += NarrativePrompt.ReminderDue(
                 event = event,
                 summary = summary,
                 message = msg
-            )
-        }
-
-        // P2: Observation peaceful milestones
-        for ((event, summary) in summaries) {
-            val milestoneDays = summary.peacefulMilestoneDays ?: continue
-            prompts += NarrativePrompt.Milestone(
-                event = event,
-                milestoneValue = milestoneDays,
-                message = "好消息，距离上一次「${event.name}」已平安度过 $milestoneDays 天。"
             )
         }
 

@@ -59,12 +59,8 @@ class ReminderWorker(
 
             val line = when (summary.effectiveCadence) {
                 CadenceType.PERIODIC -> "「${event.name}」距上次已 ${summary.daysSinceLast ?: 0} 天"
-                CadenceType.CONTINUOUS, CadenceType.INHERIT -> "「${event.name}」已空档 ${summary.daysSinceLast ?: 0} 天"
-                CadenceType.ANNIVERSARY -> {
-                    val left = summary.daysUntilNextAnniversary ?: 0
-                    if (left == 0) "今天是「${event.name}」" else "距「${event.name}」还有 $left 天"
-                }
-                CadenceType.OBSERVATION -> continue
+                CadenceType.CONTINUOUS -> "「${event.name}」已空档 ${summary.daysSinceLast ?: 0} 天"
+                else -> continue
             }
             dueMessages += line
         }
@@ -93,7 +89,7 @@ class ReminderWorker(
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "每日温和提醒到期或待续的事件绳结"
+            description = "到期或待续事项的提醒通知"
         }
         manager.createNotificationChannel(channel)
 

@@ -345,7 +345,7 @@ class SuiShiSignWidget : GlanceAppWidget() {
         val days = snap.daysCount
         if (days == 0) {
             return when (snap.cadenceType) {
-                CadenceType.CONTINUOUS, CadenceType.INHERIT -> {
+                CadenceType.CONTINUOUS -> {
                     val streak = snap.currentStreak.coerceAtLeast(1)
                     SuiShiFocalDisplay(
                         topLabel = "已连续",
@@ -362,11 +362,11 @@ class SuiShiSignWidget : GlanceAppWidget() {
                     bigText = "今日已系",
                     bottomStatus = snap.remainingDays?.let { "距下次 $it 天" } ?: monthStat,
                 )
-                CadenceType.OBSERVATION -> SuiShiFocalDisplay(
+                CadenceType.NONE, CadenceType.INHERIT, CadenceType.OBSERVATION -> SuiShiFocalDisplay(
                     topLabel = null,
                     bigNumber = null,
                     bigUnit = null,
-                    bigText = "今日有记",
+                    bigText = "今日已系",
                     bottomStatus = monthStat,
                 )
                 CadenceType.ANNIVERSARY -> SuiShiFocalDisplay(
@@ -381,7 +381,7 @@ class SuiShiSignWidget : GlanceAppWidget() {
 
         // days > 0
         return when (snap.cadenceType) {
-            CadenceType.CONTINUOUS, CadenceType.INHERIT -> {
+            CadenceType.CONTINUOUS -> {
                 if (snap.currentStreak > 0) {
                     SuiShiFocalDisplay(
                         topLabel = "已连续",
@@ -427,14 +427,7 @@ class SuiShiSignWidget : GlanceAppWidget() {
                     )
                 }
             }
-            CadenceType.OBSERVATION -> SuiShiFocalDisplay(
-                topLabel = "平安度过",
-                bigNumber = days.toString(),
-                bigUnit = " 天",
-                bigText = null,
-                bottomStatus = monthStat,
-            )
-            CadenceType.ANNIVERSARY -> SuiShiFocalDisplay(
+            CadenceType.NONE, CadenceType.INHERIT, CadenceType.OBSERVATION, CadenceType.ANNIVERSARY -> SuiShiFocalDisplay(
                 topLabel = "距上次",
                 bigNumber = days.toString(),
                 bigUnit = " 天",

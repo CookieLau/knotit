@@ -25,10 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -126,7 +130,8 @@ fun LogDetailSheet(
     var endTime by remember(logId) { mutableStateOf(LocalTime.of(0, 0)) }
     var note by remember(logId) { mutableStateOf("") }
     var touchedEvent by remember(logId) { mutableStateOf(false) }
-    var timeExpanded by remember(logId) { mutableStateOf(false) }
+    var showDateDialog by remember { mutableStateOf(false) }
+    var pickingTimeTarget by remember { mutableStateOf<String?>(null) } // "start" | "end"
     var previewPhotoUri by remember { mutableStateOf<String?>(null) }
 
     var pendingAddedPhotos by remember(logId) { mutableStateOf<List<CompressedPhotoResult>>(emptyList()) }
@@ -343,22 +348,6 @@ fun LogDetailSheet(
             .orEmpty()
         val accentColor = KnotPalette.colorFor((currentEvent ?: parentEvent)?.colorKey.orEmpty(), colors.isDark)
 
-        val datePicker = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        )
-        val startPicker = rememberTimePickerState(startTime.hour, startTime.minute, true)
-
-        LaunchedEffect(datePicker.selectedDateMillis) {
-            datePicker.selectedDateMillis?.let {
-                val picked = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-                if (picked != date) date = picked
-            }
-        }
-        LaunchedEffect(startPicker.hour, startPicker.minute) {
-            val t = LocalTime.of(startPicker.hour, startPicker.minute)
-            if (t != startTime) startTime = t
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -424,53 +413,59 @@ fun LogDetailSheet(
                 }
             }
 
-            // Time capsule
+            // Date & time pills (tap to open DatePickerDialog / analog TimePicker dial)
             val dateText = if (date == today) "今天" else
                 if (date.year == today.year) "${date.monthValue}月${date.dayOfMonth}日"
                 else "${date.year}年${date.monthValue}月${date.dayOfMonth}日"
-            val capsuleText = buildString {
-                append(dateText).append(" · ").append(startTime.fmt())
-                if (hasEnd && endValid) {
-                    append(" – ").append(endTime.fmt())
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .background(colors.textPrimary.copy(alpha = 0.06f))
-                        .clickable { timeExpanded = !timeExpanded }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .clickable { showDateDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text(capsuleText, style = typography.body, color = colors.textPrimary)
+                    Text(dateText, style = typography.body, color = colors.textPrimary)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.textPrimary.copy(alpha = 0.06f))
+                        .clickable { pickingTimeTarget = "start" }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = if (hasEnd) "开始 ${startTime.fmt()}" else startTime.fmt(),
+                        style = typography.calendarDigit,
+                        color = colors.textPrimary,
+                    )
+                }
+                if (hasEnd) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.textPrimary.copy(alpha = 0.06f))
+                            .clickable { pickingTimeTarget = "end" }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text("结束 ${endTime.fmt()}", style = typography.calendarDigit, color = colors.textPrimary)
+                    }
                 }
                 if (hasEnd && endValid) {
                     val d = Duration.between(startTime, endTime)
                     val h = d.toHours()
                     val m = d.toMinutes() % 60
-                    Text(
-                        text = "  " + (if (h > 0) "${h}小时" else "") + (if (m > 0 || h == 0L) "${m}分钟" else ""),
-                        style = typography.bodySmall,
-                        color = colors.textMuted,
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = timeExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DatePicker(state = datePicker, title = null, headline = null, showModeToggle = false)
-                    SheetLabel("开始时间")
-                    TimeInput(state = startPicker)
-                    if (hasEnd) {
-                        key(hasEnd) {
-                            val endPicker = rememberTimePickerState(endTime.hour, endTime.minute, true)
-                            LaunchedEffect(endPicker.hour, endPicker.minute) {
-                                val t = LocalTime.of(endPicker.hour, endPicker.minute)
-                                if (t != endTime) endTime = t
-                            }
-                            SheetLabel("结束时间")
-                            TimeInput(state = endPicker)
-                        }
+                    Box(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = (if (h > 0) "${h}小时" else "") + (if (m > 0 || h == 0L) "${m}分钟" else ""),
+                            style = typography.bodySmall,
+                            color = colors.textMuted,
+                        )
                     }
                 }
             }
@@ -488,7 +483,7 @@ fun LogDetailSheet(
                         } else {
                             hasEnd = true
                             endTime = if (startTime.hour < 23) startTime.plusHours(1) else LocalTime.of(23, 59)
-                            timeExpanded = true
+                            pickingTimeTarget = "end"
                         }
                     }
                     .padding(vertical = 4.dp),
@@ -605,6 +600,94 @@ fun LogDetailSheet(
                 accent = accentColor,
                 onClick = { saveAndDismiss() },
             )
+        }
+    }
+
+    if (showDateDialog) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDateDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let {
+                            date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        }
+                        showDateDialog = false
+                    }
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDateDialog = false }) { Text("取消") }
+            },
+        ) {
+            DatePicker(state = datePickerState, showModeToggle = false)
+        }
+    }
+
+    pickingTimeTarget?.let { target ->
+        val initialTime = if (target == "end") endTime else startTime
+        val dialAccent = KnotPalette.colorFor(
+            (events.firstOrNull { it.id == eventId }?.colorKey).orEmpty(),
+            colors.isDark,
+        )
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+            is24Hour = true,
+        )
+        Dialog(onDismissRequest = { pickingTimeTarget = null }) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceSheet,
+                tonalElevation = 0.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = if (target == "end") "选择结束时间" else "选择时间",
+                        style = typography.sectionTitle,
+                        color = colors.textPrimary,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TimePicker(
+                        state = timePickerState,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = colors.surfaceCard,
+                            selectorColor = dialAccent,
+                            containerColor = colors.surfaceSheet,
+                            timeSelectorSelectedContainerColor = dialAccent.copy(alpha = 0.18f),
+                            timeSelectorUnselectedContainerColor = colors.surfaceCard,
+                            timeSelectorSelectedContentColor = colors.textPrimary,
+                            timeSelectorUnselectedContentColor = colors.textSecondary,
+                            clockDialSelectedContentColor = colors.surfaceSheet,
+                            clockDialUnselectedContentColor = colors.textPrimary,
+                        ),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { pickingTimeTarget = null }) {
+                            Text("取消", color = colors.textSecondary)
+                        }
+                        TextButton(
+                            onClick = {
+                                val chosen = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                                if (target == "end") endTime = chosen else startTime = chosen
+                                pickingTimeTarget = null
+                            }
+                        ) {
+                            Text("确定", color = dialAccent)
+                        }
+                    }
+                }
+            }
         }
     }
 
