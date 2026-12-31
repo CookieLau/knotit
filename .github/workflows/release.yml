@@ -1,0 +1,167 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag / version (e.g. v0.1.0). Defaults to pushed tag or v0.1.0."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v0.1.0"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${TAG}"
+
+      - name: Run debug unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Build installable APK and checksums
+        id: build
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ] && \
+             [ -n "${ANDROID_KEYSTORE_PASSWORD}" ] && \
+             [ -n "${ANDROID_KEY_ALIAS}" ] && \
+             [ -n "${ANDROID_KEY_PASSWORD}" ]; then
+            echo "Release keystore secrets detected -> building signed release APK."
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${GITHUB_WORKSPACE}/keystore.jks"
+            trap 'rm -f "${GITHUB_WORKSPACE}/keystore.jks"' EXIT
+            export ANDROID_KEYSTORE_PATH="${GITHUB_WORKSPACE}/keystore.jks"
+            ./gradlew :app:assembleRelease --stacktrace
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            BUILD_TYPE="release-signed"
+          else
+            echo "Release keystore secrets not configured -> building debug-signed installable APK."
+            ./gradlew :app:assembleDebug --stacktrace
+            APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+            BUILD_TYPE="debug-signed"
+          fi
+
+          if [ ! -f "${APK_SRC}" ]; then
+            echo "Expected APK not found at ${APK_SRC}" >&2
+            exit 1
+          fi
+
+          cp "${APK_SRC}" "release-assets/knotit-${TAG}.apk"
+          (cd release-assets && sha256sum "knotit-${TAG}.apk" > SHA256SUMS.txt)
+          echo "build_type=${BUILD_TYPE}" >> "$GITHUB_OUTPUT"
+          ls -lh release-assets
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          BUILD_TYPE: ${{ steps.build.outputs.build_type }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          tag = os.environ["TAG"]
+          ver = tag.lstrip("v")
+          build_type = os.environ["BUILD_TYPE"]
+          notes = ""
+
+          if os.path.exists("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  content = f.read()
+              pattern = re.compile(
+                  rf"^##\s+\[?v?{re.escape(ver)}\]?.*?\n(.*?)(?=^##\s+|\Z)",
+                  re.MULTILINE | re.DOTALL,
+              )
+              match = pattern.search(content)
+              if match:
+                  notes = match.group(1).strip()
+
+          if not notes:
+              notes = (
+                  f"### 结绳记 · Knot It {tag}\n\n"
+                  f"- Android APK: `knotit-{tag}.apk`\n"
+                  f"- SHA-256 Checksums: `SHA256SUMS.txt`"
+              )
+
+          if build_type == "release-signed":
+              signing_line = "签名状态：正式发布签名（Release Signed APK）"
+          else:
+              signing_line = (
+                  "签名状态：调试签名（Debug Signed APK，可直接安装于 Android 8.0+ 设备；"
+                  "配置 Release Keystore Secrets 后将自动切换为正式签名）"
+              )
+
+          footer = (
+              f"\n\n---\n\n"
+              f"### 下载与校验 / Download & Verify\n"
+              f"- 安装包：`knotit-{tag}.apk`（支持 Android 8.0 / API 26 及以上设备）\n"
+              f"- 校验文件：`SHA256SUMS.txt`（可通过 `sha256sum -c SHA256SUMS.txt` 校验）\n"
+              f"- {signing_line}\n"
+          )
+
+          with open("release-assets/release_notes.md", "w", encoding="utf-8") as out:
+              out.write(notes + footer)
+          PY
+          cat release-assets/release_notes.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "结绳记 Knot It ${{ steps.meta.outputs.tag }}"
+          body_path: release-assets/release_notes.md
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+          files: |
+            release-assets/knotit-${{ steps.meta.outputs.tag }}.apk
+            release-assets/SHA256SUMS.txt

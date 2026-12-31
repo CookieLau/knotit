@@ -15,8 +15,24 @@ val localProps = Properties().apply {
     }
 }
 
-fun localProp(key: String): String =
-    localProps.getProperty(key, "").replace("\"", "\\\"")
+fun rawConfigProp(key: String): String =
+    (localProps.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(key)?.takeIf { it.isNotBlank() }
+        ?: "").trim()
+
+fun buildConfigProp(key: String): String =
+    rawConfigProp(key)
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+
+val releaseKeystorePath = rawConfigProp("ANDROID_KEYSTORE_PATH")
+val releaseKeystorePassword = rawConfigProp("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = rawConfigProp("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = rawConfigProp("ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = releaseKeystorePath.isNotEmpty() &&
+    releaseKeystorePassword.isNotEmpty() &&
+    releaseKeyAlias.isNotEmpty() &&
+    releaseKeyPassword.isNotEmpty()
 
 android {
     namespace = "com.knotit.app"
@@ -31,14 +47,28 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${localProp("SUPABASE_URL")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProp("SUPABASE_ANON_KEY")}\"")
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${localProp("GOOGLE_WEB_CLIENT_ID")}\"")
+        buildConfigField("String", "SUPABASE_URL", "\"${buildConfigProp("SUPABASE_URL")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${buildConfigProp("SUPABASE_ANON_KEY")}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${buildConfigProp("GOOGLE_WEB_CLIENT_ID")}\"")
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
