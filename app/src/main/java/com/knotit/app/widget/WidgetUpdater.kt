@@ -24,6 +24,7 @@ internal data class CachedWidgetState(
     val snapshot: WidgetSnapshot?,
     val isDark: Boolean,
     val nonce: Long,
+    val feedback: WidgetTieFeedback? = null,
 )
 
 /**
@@ -103,6 +104,9 @@ object WidgetUpdater {
         } else null
         val snap = eventId?.let { runCatching { WidgetData.load(app, it) }.getOrNull() }
         val isDark = snap?.isDark ?: runCatching { WidgetData.isDark(app) }.getOrDefault(false)
+        val feedback = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            WidgetPrefs.getActiveTieFeedback(app, appWidgetId)
+        } else null
         val nonce = System.nanoTime()
 
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -113,6 +117,7 @@ object WidgetUpdater {
                     snapshot = snap,
                     isDark = isDark,
                     nonce = nonce,
+                    feedback = feedback,
                 ),
             )
         }

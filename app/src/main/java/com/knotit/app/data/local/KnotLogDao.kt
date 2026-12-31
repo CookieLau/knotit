@@ -1,10 +1,9 @@
 package com.knotit.app.data.local
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -74,10 +73,10 @@ interface KnotLogDao {
     @Query("SELECT * FROM knot_logs WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): KnotLogEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(log: KnotLogEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(logs: List<KnotLogEntity>)
 
     @Update

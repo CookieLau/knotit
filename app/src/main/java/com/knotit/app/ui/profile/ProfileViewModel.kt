@@ -8,9 +8,12 @@ import com.knotit.app.data.AppContainer
 import com.knotit.app.data.local.ThemeMode
 import com.knotit.app.data.local.UserPreferences
 import com.knotit.app.data.local.WeekStartDay
+import com.knotit.app.data.remote.AuthErrorMapper
+import com.knotit.app.data.remote.AuthEvent
+import com.knotit.app.data.remote.EmailSignUpOutcome
 import com.knotit.app.data.remote.SyncResult
-import com.knotit.app.worker.ReminderWorker
 import com.knotit.app.widget.WidgetUpdater
+import com.knotit.app.worker.ReminderWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +30,22 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
     /** One-shot friendly message (snackbar-style line shown in the UI). */
     val message = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            container.authSyncManager.authEvents.collect { event ->
+                when (event) {
+                    is AuthEvent.SignedIn -> {
+                        WidgetUpdater.updateAllWidgets(getApplication())
+                        message.value = event.message
+                    }
+                    is AuthEvent.Error -> {
+                        message.value = event.message
+                    }
+                }
+            }
+        }
+    }
 
     fun consumeMessage() { message.value = null }
 
@@ -67,7 +86,57 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
                     WidgetUpdater.updateAllWidgets(getApplication())
                     "登录成功，云端已同步"
                 },
-                onFailure = { "云端暂未连接，所有记录已安全保存在本机" },
+                onFailure = { AuthErrorMapper.mapError(it) },
+            )
+        } finally {
+            busy.value = false
+        }
+    }
+
+    fun signInWithGoogleOAuth() = viewModelScope.launch {
+        busy.value = true
+        try {
+            val result = container.authSyncManager.signInWithGoogleOAuth()
+            result.onFailure {
+                message.value = AuthErrorMapper.mapError(it)
+            }
+        } finally {
+            busy.value = false
+        }
+    }
+
+    fun signInWithEmail(email: String, password: String) = viewModelScope.launch {
+        busy.value = true
+        try {
+            val result = container.authSyncManager.signInWithEmail(email, password)
+            message.value = result.fold(
+                onSuccess = {
+                    WidgetUpdater.updateAllWidgets(getApplication())
+                    "邮箱登录成功，云端已同步"
+                },
+                onFailure = { AuthErrorMapper.mapError(it) },
+            )
+        } finally {
+            busy.value = false
+        }
+    }
+
+    fun signUpWithEmail(email: String, password: String) = viewModelScope.launch {
+        busy.value = true
+        try {
+            val result = container.authSyncManager.signUpWithEmail(email, password)
+            message.value = result.fold(
+                onSuccess = { outcome ->
+                    when (outcome) {
+                        is EmailSignUpOutcome.SignedIn -> {
+                            WidgetUpdater.updateAllWidgets(getApplication())
+                            "注册并登录成功，云端已同步"
+                        }
+                        is EmailSignUpOutcome.ConfirmationRequired ->
+                            "注册成功，已向 ${outcome.email} 发送验证邮件，验证后即可登录开启云同步"
+                    }
+                },
+                onFailure = { AuthErrorMapper.mapError(it) },
             )
         } finally {
             busy.value = false
@@ -135,7 +204,7 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
                     container.backupManager.importBackupZipOrJson(it, isZip)
                 }
                 WidgetUpdater.updateAllWidgets(app)
-                "已导入 ${res.eventsImported} 个事件、${res.logsImported} 条结绳记录"
+                "已导入 ${res.eventsImported} 个事项、${res.logsImported} 条结绳记录"
             }.getOrElse { "导入失败，文件格式似乎不正确" }
         } finally {
             busy.value = false

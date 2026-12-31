@@ -161,20 +161,24 @@ object WidgetBitmapRenderer {
         val bg = backgroundColorInt ?: palette.bgSurface
 
         val colW = safeW / 7f
-        val ropeStroke = (3.2f * density).coerceAtLeast(2.5f)
-        val headerHeight = if (showHeaders) (28f * density).coerceAtMost(safeH * 0.48f) else 0f
-        val ropeY = headerHeight + (safeH - headerHeight) * 0.52f
-        val knotSize = minOf(22f * density, colW * 0.68f, (safeH - headerHeight) * 0.78f)
+        val ropeStroke = (3.0f * density).coerceAtLeast(2.4f)
 
+        val ropeY: Float
+        val knotSize: Float
         if (showHeaders) {
+            val weekdaySize = (9.5f * density).coerceAtMost(safeH * 0.20f)
+            val digitSize = (11.0f * density).coerceAtMost(safeH * 0.23f)
+            val weekdayBaseline = (safeH * 0.19f).coerceAtLeast(weekdaySize + 0.5f * density)
+            val digitBaseline = (safeH * 0.41f).coerceAtLeast(weekdayBaseline + digitSize * 1.08f)
+
             val weekdayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textAlign = Paint.Align.CENTER
-                textSize = 10f * density
+                textSize = weekdaySize
                 typeface = Typeface.DEFAULT
             }
             val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textAlign = Paint.Align.CENTER
-                textSize = 11.5f * density
+                textSize = digitSize
                 fontFeatureSettings = "tnum"
             }
 
@@ -186,14 +190,28 @@ object WidgetBitmapRenderer {
 
                 if (wkLabel.isNotEmpty()) {
                     weekdayPaint.color = if (isToday) palette.textPrimary else palette.textMuted
-                    canvas.drawText(wkLabel, cx, 11f * density, weekdayPaint)
+                    canvas.drawText(wkLabel, cx, weekdayBaseline, weekdayPaint)
                 }
                 if (day != null) {
                     digitPaint.color = if (isToday) palette.textPrimary else palette.textSecondary
                     digitPaint.typeface = if (isToday) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    canvas.drawText(day.dayOfMonth.toString(), cx, 24f * density, digitPaint)
+                    canvas.drawText(day.dayOfMonth.toString(), cx, digitBaseline, digitPaint)
                 }
             }
+
+            // Guarantee crisp clearance between date numerals and the top lobe of a 3-tier Pan-Chang knot
+            // (top extent of 3-tier knot = ~0.543 * knotSize + 1dp).
+            val digitClearance = (3.5f * density).coerceAtLeast(safeH * 0.06f)
+            val knotTopBound = digitBaseline + digitClearance
+            val bottomBound = (safeH - 2.0f * density).coerceAtLeast(knotTopBound + 6f * density)
+            val bandH = (bottomBound - knotTopBound).coerceAtLeast(6f * density)
+            ropeY = knotTopBound + bandH * 0.54f
+            val maxKnotByTop = ((ropeY - knotTopBound - 1.2f * density) / 0.55f).coerceAtLeast(8f * density)
+            val maxKnotByBottom = ((bottomBound - ropeY - 1.2f * density) / 0.47f).coerceAtLeast(8f * density)
+            knotSize = minOf(20f * density, colW * 0.62f, maxKnotByTop, maxKnotByBottom)
+        } else {
+            ropeY = safeH * 0.52f
+            knotSize = minOf(22f * density, colW * 0.68f, safeH * 0.72f)
         }
 
         // Main horizontal hemp rope with frayed ends
@@ -282,19 +300,27 @@ object WidgetBitmapRenderer {
         val gridW = (safeW - sideInset * 2f).coerceAtLeast(1f)
         val colW = gridW / 7f
 
-        val headerH = (16f * density).coerceAtMost(safeH * 0.14f)
-        val bottomPad = 4f * density
+        val headerH = (15f * density).coerceAtMost(safeH * 0.11f)
+        val bottomPad = 3f * density
         val bodyH = (safeH - headerH - bottomPad).coerceAtLeast(1f)
         val rowPitch = bodyH / rowCount
 
-        val ropeStroke = (2.1f * density).coerceIn(1.6f, 3.0f * density)
-        val knotSize = minOf(17f * density, colW * 0.56f, rowPitch * 0.48f)
+        val digitSize = (8.8f * density).coerceAtMost(rowPitch * 0.28f)
+        val ropeStroke = (2.0f * density).coerceIn(1.5f, 2.8f * density)
 
         fun colCenterX(col: Int): Float = sideInset + (col + 0.5f) * colW
         fun rowTopY(row: Int): Float = headerH + row * rowPitch
-        fun rowDigitY(row: Int): Float = rowTopY(row) + rowPitch * 0.28f
-        fun rowRopeY(row: Int): Float = rowTopY(row) + rowPitch * 0.62f
-        fun rowCorridorY(row: Int): Float = rowTopY(row) + rowPitch * 0.90f
+        fun rowDigitBaselineY(row: Int): Float = rowTopY(row) + digitSize + 0.6f * density
+        fun rowRopeY(row: Int): Float = rowTopY(row) + rowPitch * 0.65f
+        fun rowCorridorY(row: Int): Float = rowTopY(row) + rowPitch * 0.94f
+
+        // Compute knotSize with strict mathematical clearance below date digits AND above corridor
+        // (3-tier Pan-Chang knot extends ~0.543 * knotSize + 1dp upward and ~0.461 * knotSize + 1dp downward).
+        val digitToRope = rowRopeY(0) - rowDigitBaselineY(0)
+        val digitGap = (2.6f * density).coerceAtLeast(rowPitch * 0.085f)
+        val maxKnotByDigitGap = ((digitToRope - digitGap - 1.1f * density) / 0.55f).coerceAtLeast(6.5f * density)
+        val maxKnotByCorridor = ((rowCorridorY(0) - rowRopeY(0) - 1.1f * density) / 0.48f).coerceAtLeast(6.5f * density)
+        val knotSize = minOf(15f * density, colW * 0.50f, maxKnotByDigitGap, maxKnotByCorridor)
 
         // 1. Weekday header row
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -399,7 +425,6 @@ object WidgetBitmapRenderer {
         }
 
         // 4. Date digits (1..31) & knots / hollow today ring
-        val digitSize = (9.5f * density).coerceAtMost(rowPitch * 0.30f)
         val digitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = digitSize
@@ -421,7 +446,7 @@ object WidgetBitmapRenderer {
             canvas.drawText(
                 cell.dayOfMonth.toString(),
                 cx,
-                rowDigitY(pos.row) + digitSize * 0.34f,
+                rowDigitBaselineY(pos.row),
                 digitPaint,
             )
 

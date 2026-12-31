@@ -80,6 +80,18 @@ class PhotoCompressor(private val context: Context) {
                 bytes = encodeFallback(workingBitmap)
             }
 
+            // Guarantee <= 100 KB even for extreme high-frequency / noisy photos
+            var extraDim = (FALLBACK_MAX_DIMENSION * 0.75f).roundToInt()
+            while (bytes.size > MAX_SIZE_BYTES && extraDim >= 320) {
+                val smaller = scaleDownIfNeeded(workingBitmap, extraDim)
+                if (smaller !== workingBitmap) {
+                    workingBitmap.recycle()
+                    workingBitmap = smaller
+                }
+                bytes = encodeFallback(workingBitmap)
+                extraDim = (extraDim * 0.75f).roundToInt()
+            }
+
             if (bytes.isEmpty()) {
                 throw IllegalStateException("WebP compression produced 0 bytes for URI: $sourceUri")
             }

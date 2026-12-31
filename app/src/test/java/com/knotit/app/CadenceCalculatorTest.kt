@@ -72,6 +72,22 @@ class CadenceCalculatorTest {
     }
 
     @Test
+    fun continuous_yesterdayStreakStillActive_andMultipleSameDayLogsDeduplicated() {
+        val e = event(cadence = CadenceType.CONTINUOUS, thresholdDays = 3)
+        val logs = listOf(
+            log("1", localDate = "2026-12-29"),
+            log("2", localDate = "2026-12-29"),
+            log("3", localDate = "2026-12-28")
+        )
+
+        val summary = CadenceCalculator.calculate(e, logs, today = today)
+        assertEquals(2, summary.currentStreak)
+        assertEquals(1, summary.daysSinceLast)
+        assertEquals("已连续系结 2 天", summary.primaryStatusText)
+        assertFalse(summary.isDueForReminder)
+    }
+
+    @Test
     fun continuous_gapReachesThreshold_isDueForReminder() {
         val e = event(cadence = CadenceType.CONTINUOUS, thresholdDays = 2, reminderEnabled = true)
         val logs = listOf(log("1", localDate = "2026-12-28"))
@@ -81,6 +97,38 @@ class CadenceCalculatorTest {
         assertEquals(2, summary.daysSinceLast)
         assertEquals("距上次 2 天", summary.primaryStatusText)
         assertTrue(summary.isDueForReminder)
+    }
+
+    @Test
+    fun continuous_reminderDisabled_neverDueEvenPastThreshold() {
+        val e = event(cadence = CadenceType.CONTINUOUS, thresholdDays = 2, reminderEnabled = false)
+        val logs = listOf(log("1", localDate = "2026-12-20"))
+
+        val summary = CadenceCalculator.calculate(e, logs, today = today)
+        assertEquals(10, summary.daysSinceLast)
+        assertFalse(summary.isDueForReminder)
+    }
+
+    @Test
+    fun continuous_futureDatedLogs_areIgnored() {
+        val e = event(cadence = CadenceType.CONTINUOUS, thresholdDays = 2)
+        val logs = listOf(log("1", localDate = "2027-01-05"))
+
+        val summary = CadenceCalculator.calculate(e, logs, today = today)
+        assertNull(summary.daysSinceLast)
+        assertEquals(0, summary.currentStreak)
+        assertEquals("尚未系结", summary.primaryStatusText)
+    }
+
+    @Test
+    fun periodic_noLogs_usesDefaultPeriodWhenThresholdNull() {
+        val e = event(name = "换滤芯", cadence = CadenceType.PERIODIC, thresholdDays = null)
+        val summary = CadenceCalculator.calculate(e, emptyList(), today = today)
+        assertNull(summary.daysSinceLast)
+        assertEquals(7, summary.remainingDays)
+        assertNull(summary.overdueDays)
+        assertEquals("尚未系结", summary.primaryStatusText)
+        assertFalse(summary.isDueForReminder)
     }
 
     @Test
@@ -104,21 +152,35 @@ class CadenceCalculatorTest {
         val summary = CadenceCalculator.calculate(e, logs, today = today)
         assertEquals(15, summary.daysSinceLast)
         assertEquals(5, summary.overdueDays)
+        assertEquals(0, summary.remainingDays)
         assertEquals("已超期 5 天", summary.primaryStatusText)
         assertTrue(summary.isDueForReminder)
     }
 
     @Test
-    fun observation_neverReminds_andDetectsPeacefulMilestone() {
+    fun observation_neverReminds_andDetectsAllPeacefulMilestones() {
         val e = event(name = "皮肤过敏", cadence = CadenceType.OBSERVATION, reminderEnabled = true)
-        val sixtyDaysAgo = today.minusDays(60).toString()
-        val logs = listOf(log("1", localDate = sixtyDaysAgo))
 
-        val summary = CadenceCalculator.calculate(e, logs, today = today)
-        assertEquals(60, summary.daysSinceLast)
-        assertEquals(60, summary.peacefulMilestoneDays)
-        assertEquals("距上次已平安度过 60 天", summary.primaryStatusText)
-        assertFalse(summary.isDueForReminder)
+        for (days in listOf(30, 60, 100, 365)) {
+            val logs = listOf(log("1", localDate = today.minusDays(days.toLong()).toString()))
+            val summary = CadenceCalculator.calculate(e, logs, today = today)
+            assertEquals(days, summary.daysSinceLast)
+            assertEquals(days, summary.peacefulMilestoneDays)
+            assertEquals("距上次已平安度过 $days 天", summary.primaryStatusText)
+            assertFalse(summary.isDueForReminder)
+        }
+
+        val nonMilestone = CadenceCalculator.calculate(
+            e,
+            listOf(log("1", localDate = today.minusDays(45).toString())),
+            today = today
+        )
+        assertEquals(45, nonMilestone.daysSinceLast)
+        assertNull(nonMilestone.peacefulMilestoneDays)
+
+        val noLogs = CadenceCalculator.calculate(e, emptyList(), today = today)
+        assertNull(noLogs.daysSinceLast)
+        assertEquals("暂无记录", noLogs.primaryStatusText)
     }
 
     @Test
@@ -139,7 +201,50 @@ class CadenceCalculatorTest {
     }
 
     @Test
-    fun inherit_childResolvesToParentCadence() {
+    fun anniversary_monthDayOnly_andTodayAndLeapYearAndInvalidAnchor() {
+        val mmDdToday = event(
+            name = "生日",
+            cadence = CadenceType.ANNIVERSARY,
+            anchorDate = "12-30",
+            remindAdvanceDays = 0,
+            reminderEnabled = true
+        )
+        val todaySummary = CadenceCalculator.calculate(mmDdToday, emptyList(), today = today)
+        assertNull(todaySummary.daysSinceAnchor)
+        assertEquals(0, todaySummary.daysUntilNextAnniversary)
+        assertEquals("今日纪念日", todaySummary.primaryStatusText)
+        assertTrue(todaySummary.isDueForReminder)
+
+        // Feb 29 on a non-leap year (2026) resolves to Feb 28
+        val leapEvent = event(
+            name = "闰日",
+            cadence = CadenceType.ANNIVERSARY,
+            anchorDate = "2024-02-29",
+            remindAdvanceDays = 3,
+            reminderEnabled = true
+        )
+        val leapSummary = CadenceCalculator.calculate(
+            leapEvent,
+            emptyList(),
+            today = LocalDate.of(2026, 2, 26)
+        )
+        assertEquals(2, leapSummary.daysUntilNextAnniversary)
+        assertTrue(leapSummary.isDueForReminder)
+
+        // Missing or malformed anchor date
+        val invalidEvent = event(
+            name = "未设日期",
+            cadence = CadenceType.ANNIVERSARY,
+            anchorDate = "invalid-date",
+            reminderEnabled = true
+        )
+        val invalidSummary = CadenceCalculator.calculate(invalidEvent, emptyList(), today = today)
+        assertEquals("未设置纪念日", invalidSummary.primaryStatusText)
+        assertFalse(invalidSummary.isDueForReminder)
+    }
+
+    @Test
+    fun inherit_childResolvesToParentCadence_andFallsBackToContinuousWithoutParent() {
         val parent = event(
             id = "p1",
             name = "生活",
@@ -162,6 +267,19 @@ class CadenceCalculatorTest {
         assertEquals(14, summary.daysSinceLast)
         assertTrue(summary.isDueForReminder)
         assertEquals("距上次 14 天 · 今日到期", summary.primaryStatusText)
+
+        val orphanSummary = CadenceCalculator.calculate(child, logs, parent = null, today = today)
+        assertEquals(CadenceType.CONTINUOUS, orphanSummary.effectiveCadence)
+        assertEquals("距上次 14 天", orphanSummary.primaryStatusText)
+    }
+
+    @Test
+    fun cadenceType_fromString_andNaturalDisplayName() {
+        assertEquals(CadenceType.PERIODIC, CadenceType.fromString("periodic"))
+        assertEquals(CadenceType.CONTINUOUS, CadenceType.fromString("unknown"))
+        assertEquals(CadenceType.CONTINUOUS, CadenceType.fromString(null))
+        assertFalse(CadenceType.INHERIT.displayNameZh.contains("一级"))
+        assertFalse(CadenceType.INHERIT.displayNameZh.contains("二级"))
     }
 
     @Test

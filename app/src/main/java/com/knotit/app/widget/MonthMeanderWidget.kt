@@ -33,9 +33,11 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontFamily
+import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
@@ -54,7 +56,10 @@ class MonthMeanderWidget : GlanceAppWidget() {
         val initialEventId = WidgetPrefs.getEventId(context, widgetId)
         val initialSnap = initialEventId?.let { runCatching { WidgetData.load(context, it) }.getOrNull() }
         val initialDark = initialSnap?.isDark ?: runCatching { WidgetData.isDark(context) }.getOrDefault(false)
-        // Cap render density to 2.0f so ARGB_8888 bitmap (~760 KB) stays safely below RemoteViews 1 MB Binder limit.
+        val initialFeedback = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            WidgetPrefs.getActiveTieFeedback(context, widgetId)
+        } else null
+        // Cap render density to 2.0f so ARGB_8888 bitmap (~788 KB) stays safely below RemoteViews 1 MB Binder limit.
         val renderDensity = context.resources.displayMetrics.density.coerceIn(1f, 2.0f)
 
         provideContent {
@@ -69,7 +74,10 @@ class MonthMeanderWidget : GlanceAppWidget() {
                         val eventId = WidgetPrefs.getEventId(context, widgetId)
                         val snap = eventId?.let { runCatching { WidgetData.load(context, it) }.getOrNull() }
                         val dark = snap?.isDark ?: runCatching { WidgetData.isDark(context) }.getOrDefault(false)
-                        CachedWidgetState(eventId, snap, dark, refreshNonce)
+                        val fb = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                            WidgetPrefs.getActiveTieFeedback(context, widgetId)
+                        } else null
+                        CachedWidgetState(eventId, snap, dark, refreshNonce, fb)
                     }
                     WidgetRenderCache.put(widgetId, fresh)
                     reloadedState = fresh
@@ -83,6 +91,8 @@ class MonthMeanderWidget : GlanceAppWidget() {
             }
             val boundSnap = if (activeCached != null) activeCached.snapshot else initialSnap
             val isDark = activeCached?.isDark ?: initialDark
+            val activeFeedback = (if (activeCached != null) activeCached.feedback else initialFeedback)
+                ?.takeIf { it.expiresAtMillis > System.currentTimeMillis() }
             val isDemo = boundSnap == null
             val displaySnap = boundSnap ?: remember(isDark) { WidgetData.sampleSnapshot(isDark) }
 
@@ -90,7 +100,7 @@ class MonthMeanderWidget : GlanceAppWidget() {
                 runCatching {
                     WidgetBitmapRenderer.renderMonthMeanderBitmap(
                         widthPx = (280 * renderDensity).toInt(),
-                        heightPx = (170 * renderDensity).toInt(),
+                        heightPx = (176 * renderDensity).toInt(),
                         density = renderDensity,
                         cells = displaySnap.monthCells,
                         weekdayLabels = displaySnap.weekdayLabels,
@@ -104,6 +114,7 @@ class MonthMeanderWidget : GlanceAppWidget() {
                 widgetId = widgetId,
                 snap = displaySnap,
                 isDemo = isDemo,
+                feedback = if (isDemo) null else activeFeedback,
                 bitmap = bitmap,
                 colors = colorsFor(isDark),
             )
@@ -116,6 +127,7 @@ class MonthMeanderWidget : GlanceAppWidget() {
         widgetId: Int,
         snap: WidgetSnapshot,
         isDemo: Boolean,
+        feedback: WidgetTieFeedback?,
         bitmap: Bitmap?,
         colors: KnotColors,
     ) {
@@ -129,31 +141,65 @@ class MonthMeanderWidget : GlanceAppWidget() {
             )
 
         val rightMeta = when {
-            isDemo -> "示例 · 点击配置事件"
-            snap.monthKnotCount == 0 -> "${snap.monthNumber}月 · 今日可系首结"
+            isDemo -> "示例 · 点击配置事项"
+            snap.monthKnotCount == 0 -> "${snap.monthNumber}月 · 尚未系结"
             else -> "${snap.monthNumber}月 · ${snap.monthKnotCount} 结"
         }
 
         Column(modifier = root.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    snap.name,
+                    text = snap.name,
                     maxLines = 1,
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = ColorProvider(colors.textPrimary),
                         fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     ),
                 )
-                Text(
-                    rightMeta,
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = ColorProvider(if (isDemo) colors.textMuted else colors.textSecondary),
-                        fontSize = 11.sp,
-                    ),
-                )
+                if (feedback != null) {
+                    Spacer(GlanceModifier.width(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "已系一结 ✓",
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = ColorProvider(colors.sealRed),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                            ),
+                        )
+                        Spacer(GlanceModifier.width(6.dp))
+                        UndoPillButton(
+                            logId = feedback.logId,
+                            colors = colors,
+                            compact = true,
+                        )
+                    }
+                } else {
+                    Spacer(GlanceModifier.width(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = rightMeta,
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = ColorProvider(if (isDemo) colors.textMuted else colors.textSecondary),
+                                fontSize = 11.sp,
+                            ),
+                        )
+                        if (!isDemo && snap.canTie) {
+                            Spacer(GlanceModifier.width(8.dp))
+                            StampButton(
+                                eventId = snap.eventId,
+                                eventName = snap.name,
+                                colors = colors,
+                                sizeDp = 30,
+                            )
+                        }
+                    }
+                }
             }
             Spacer(GlanceModifier.height(4.dp))
             if (bitmap != null) {
@@ -172,6 +218,7 @@ class MonthMeanderWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MonthMeanderWidget()
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach {
+            WidgetFeedbackClearWorker.cancel(context, it)
             WidgetPrefs.remove(context, it)
             WidgetRenderCache.remove(it)
         }

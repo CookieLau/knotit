@@ -41,4 +41,28 @@ class ColorAllocatorTest {
         val next = ColorAllocator.allocateNext(emptyList(), Random(99))
         assertTrue(next in ColorAllocator.PALETTE_KEYS)
     }
+
+    @Test
+    fun twelveSequentialAllocationsCoverEntirePaletteWithoutDuplicates() {
+        val used = mutableListOf<String>()
+        val rng = Random(2026)
+        repeat(12) {
+            val next = ColorAllocator.allocateNext(used, rng)
+            used += next
+        }
+        assertEquals(12, used.toSet().size)
+        assertEquals(ColorAllocator.PALETTE_KEYS.toSet(), used.toSet())
+    }
+
+    @Test
+    fun twentyFourSequentialAllocationsDistributeColorsEvenly() {
+        val used = mutableListOf<String>()
+        val rng = Random(1337)
+        repeat(24) {
+            used += ColorAllocator.allocateNext(used, rng)
+        }
+        val counts = used.groupingBy { it }.eachCount()
+        assertEquals(12, counts.size)
+        assertTrue(counts.values.all { it == 2 })
+    }
 }

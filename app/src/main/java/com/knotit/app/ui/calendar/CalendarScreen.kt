@@ -307,7 +307,7 @@ private fun ModeSwitcher(mode: CalendarMode, onSelect: (CalendarMode) -> Unit) {
 @Composable
 private fun EmptyHint() {
     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-        Text("先在首页新增一个结绳事件吧", style = KnotTheme.typography.body, color = KnotTheme.colors.textMuted)
+        Text("先在首页点右上角 + 新增一个事项吧", style = KnotTheme.typography.body, color = KnotTheme.colors.textMuted)
     }
 }
 
@@ -506,7 +506,7 @@ private fun FilterBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SecondaryFilterPill(
-                    text = "全部细项",
+                    text = "全部子项",
                     selected = selChild == null,
                     accent = colors.textPrimary,
                     showDot = false,

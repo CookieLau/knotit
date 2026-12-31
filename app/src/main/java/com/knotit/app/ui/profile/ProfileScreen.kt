@@ -16,9 +16,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -29,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -45,6 +51,7 @@ import com.knotit.app.BuildConfig
 import com.knotit.app.core.theme.KnotTheme
 import com.knotit.app.data.local.ThemeMode
 import com.knotit.app.data.local.WeekStartDay
+import com.knotit.app.data.remote.AuthErrorMapper
 import com.knotit.app.ui.components.KnotBottomSheet
 import com.knotit.app.ui.components.SoftPaperCard
 import kotlinx.coroutines.launch
@@ -54,11 +61,16 @@ import java.util.Locale
 
 private const val GITHUB_URL = "https://github.com/CookieLau/knotit"
 
+private enum class EmailAuthMode {
+    SIGN_IN,
+    SIGN_UP
+}
+
 private enum class InfoSheet(val title: String, val body: String) {
     PRIVACY(
         "隐私政策",
-        "本地优先：所有事件、结绳记录与照片默认只保存在你的手机上，不登录即可完整使用全部本地功能。\n\n" +
-            "仅在你主动登录 Google 并开启云同步后，才会把事件、记录（以及可选的压缩照片）同步到你个人隔离的云端空间，仅你本人可访问。\n\n" +
+        "本地优先：所有事项、结绳记录与照片默认只保存在你的手机上，不登录即可完整使用全部本地功能。\n\n" +
+            "仅在你主动登录账号（Google 或邮箱）并开启云同步后，才会把事项、记录（以及可选的压缩照片）同步到你个人隔离的云端空间，仅你本人可访问。\n\n" +
             "你始终可以：导出完整备份（ZIP）、导出可读表格（CSV）、登出并选择是否保留本地数据，或一键“永久删除云端数据并注销”。\n\n" +
             "权限：通知权限仅用于每日温和提醒；相册/相机仅在你主动添加图片时使用。\n\n" +
             "完整条款见仓库 PRIVACY_POLICY.md。"
@@ -71,7 +83,7 @@ private enum class InfoSheet(val title: String, val body: String) {
     ),
     DISCLAIMER(
         "非医疗建议与免责声明",
-        "结绳记是个人时间与事件的记录工具，不是医疗器械，亦不提供任何医疗、诊断或治疗建议。\n\n" +
+        "结绳记是个人时间与事项的记录工具，不是医疗器械，亦不提供任何医疗、诊断或治疗建议。\n\n" +
             "应用中的节律、提醒与“已空档 N 天”等文字仅为客观记录与温和提示，不构成健康或医学判断。\n\n" +
             "如有身体不适或健康疑问，请及时咨询专业医生。因使用本软件产生的任何决策与后果，由使用者自行承担。"
     )
@@ -98,9 +110,16 @@ fun ProfileScreen(
     val busy by viewModel.busy.collectAsState()
 
     var editingNickname by remember { mutableStateOf(false) }
+    var showEmailAuth by remember { mutableStateOf(false) }
     var showSignOut by remember { mutableStateOf(false) }
     var showDeleteCloud by remember { mutableStateOf(false) }
     var infoSheet by remember { mutableStateOf<InfoSheet?>(null) }
+
+    LaunchedEffect(prefs.isSignedIn) {
+        if (prefs.isSignedIn) {
+            showEmailAuth = false
+        }
+    }
 
     val exportZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let(viewModel::exportBackup)
@@ -116,11 +135,12 @@ fun ProfileScreen(
         else viewModel.reportSignInProblem("未授予通知权限，提醒暂不可用（可在系统设置中开启）")
     }
 
-    fun signIn() {
+    fun signInWithGoogle() {
         if (busy) return
         val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
         if (clientId.isBlank()) {
-            viewModel.reportSignInProblem("尚未配置 Google 登录凭据（请在 local.properties 中设置 GOOGLE_WEB_CLIENT_ID），所有记录已安全保存在本机")
+            // Dual-channel fallback: use Supabase OAuth Browser/PKCE flow
+            viewModel.signInWithGoogleOAuth()
             return
         }
         val activity = context.findActivity()
@@ -179,8 +199,11 @@ fun ProfileScreen(
                 Text(
                     it, style = type.bodySmall, color = colors.textSecondary,
                     modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp)).background(colors.surfaceCard)
-                        .clickable { viewModel.consumeMessage() }.padding(12.dp),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceCard)
+                        .border(1.dp, colors.cardHairline, RoundedCornerShape(12.dp))
+                        .clickable { viewModel.consumeMessage() }
+                        .padding(12.dp),
                 )
             }
 
@@ -198,7 +221,7 @@ fun ProfileScreen(
                 }
                 HairlineDivider()
                 if (prefs.isSignedIn) {
-                    InfoRow("已绑定账号", prefs.signedInEmail ?: "Google 账号")
+                    InfoRow("已绑定账号", prefs.signedInEmail ?: "已登录账号")
                     InfoRow("上次同步", formatSyncTime(prefs.lastSyncTimestamp))
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -206,7 +229,21 @@ fun ProfileScreen(
                         PillButton("登出", enabled = !busy) { showSignOut = true }
                     }
                 } else {
-                    PillButton("使用 Google 账号登录", enabled = !busy, primary = true) { signIn() }
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PillButton(
+                            text = if (busy) "正在连接…" else "使用 Google 账号登录",
+                            enabled = !busy,
+                            primary = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { signInWithGoogle() }
+                        PillButton(
+                            text = "邮箱账号登录 / 注册",
+                            enabled = !busy,
+                            primary = false,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { showEmailAuth = true }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -321,6 +358,17 @@ fun ProfileScreen(
         }
     }
 
+    if (showEmailAuth) {
+        EmailAuthSheet(
+            busy = busy,
+            serverMessage = message,
+            onClearMessage = viewModel::consumeMessage,
+            onDismiss = { showEmailAuth = false },
+            onSignIn = { email, password -> viewModel.signInWithEmail(email, password) },
+            onSignUp = { email, password -> viewModel.signUpWithEmail(email, password) },
+        )
+    }
+
     if (editingNickname) {
         var draft by remember(prefs.displayName) { mutableStateOf(prefs.displayName) }
         KnotBottomSheet(onDismissRequest = { editingNickname = false }) {
@@ -378,7 +426,7 @@ fun ProfileScreen(
             title = { Text("永久删除云端数据并注销？", color = colors.textPrimary) },
             text = {
                 Text(
-                    "将清空云端属于你的全部事件、记录与照片，且无法恢复。本机数据不受影响。",
+                    "将清空云端属于你的全部事项、记录与照片，且无法恢复。本机数据不受影响。",
                     color = colors.textSecondary,
                 )
             },
@@ -389,6 +437,158 @@ fun ProfileScreen(
             },
             dismissButton = { TextButton(onClick = { showDeleteCloud = false }) { Text("取消", color = colors.textMuted) } },
         )
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun EmailAuthSheet(
+    busy: Boolean,
+    serverMessage: String?,
+    onClearMessage: () -> Unit,
+    onDismiss: () -> Unit,
+    onSignIn: (email: String, password: String) -> Unit,
+    onSignUp: (email: String, password: String) -> Unit,
+) {
+    val colors = KnotTheme.colors
+    val type = KnotTheme.typography
+    var mode by remember { mutableStateOf(EmailAuthMode.SIGN_IN) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = colors.sealRed,
+        unfocusedBorderColor = colors.cardHairline,
+        focusedTextColor = colors.textPrimary,
+        unfocusedTextColor = colors.textPrimary,
+        focusedLabelColor = colors.sealRed,
+        unfocusedLabelColor = colors.textMuted,
+        cursorColor = colors.sealRed,
+        focusedContainerColor = colors.bgPrimary,
+        unfocusedContainerColor = colors.bgPrimary,
+    )
+
+    KnotBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("邮箱账号云同步", style = type.cardTitle, color = colors.textPrimary)
+            Text(
+                "使用邮箱登录或注册，即可在多设备间自动同步结绳记录与压缩照片。",
+                style = type.bodySmall,
+                color = colors.textSecondary,
+            )
+
+            ChoiceRow(
+                options = listOf("邮箱登录" to EmailAuthMode.SIGN_IN, "注册新账号" to EmailAuthMode.SIGN_UP),
+                selected = mode,
+                onSelect = {
+                    mode = it
+                    validationError = null
+                    onClearMessage()
+                },
+            )
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = {
+                    email = it
+                    validationError = null
+                    onClearMessage()
+                },
+                label = { Text("邮箱地址") },
+                placeholder = { Text("name@example.com", color = colors.textMuted) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                ),
+                colors = fieldColors,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = {
+                    password = it
+                    validationError = null
+                    onClearMessage()
+                },
+                label = { Text("密码") },
+                placeholder = { Text("至少 6 位字符", color = colors.textMuted) },
+                singleLine = true,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                ),
+                trailingIcon = {
+                    Text(
+                        text = if (showPassword) "隐藏" else "显示",
+                        style = type.caption,
+                        color = colors.textSecondary,
+                        modifier = Modifier
+                            .clickable { showPassword = !showPassword }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                },
+                colors = fieldColors,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            val feedback = validationError ?: serverMessage
+            feedback?.let { msg ->
+                val isPositive = msg.startsWith("注册成功") || msg.contains("登录成功")
+                Text(
+                    text = msg,
+                    style = type.caption,
+                    color = if (isPositive) colors.textPrimary else colors.sealRed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isPositive) colors.bgPrimary else colors.sealRed.copy(alpha = 0.08f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+
+            if (mode == EmailAuthMode.SIGN_UP) {
+                Text(
+                    "若服务端开启了邮箱验证，注册后请前往收件箱点击验证链接。",
+                    style = type.caption,
+                    color = colors.textMuted,
+                )
+            }
+
+            PillButton(
+                text = when {
+                    busy -> "正在处理…"
+                    mode == EmailAuthMode.SIGN_IN -> "登录并开启云同步"
+                    else -> "注册并开启云同步"
+                },
+                enabled = !busy && email.isNotBlank() && password.isNotBlank(),
+                primary = true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                val err = AuthErrorMapper.validateEmailAndPassword(email, password)
+                if (err != null) {
+                    validationError = err
+                    return@PillButton
+                }
+                if (mode == EmailAuthMode.SIGN_IN) {
+                    onSignIn(email.trim(), password)
+                } else {
+                    onSignUp(email.trim(), password)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
     }
 }
 
@@ -457,7 +657,12 @@ private fun PillButton(
         modifier
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
-            .then(if (primary) Modifier.background(c.sealRed) else Modifier.border(1.dp, c.cardHairline, shape))
+            .then(
+                if (primary) Modifier.background(c.sealRed)
+                else Modifier
+                    .background(c.bgPrimary)
+                    .border(1.dp, c.cardHairline, shape)
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

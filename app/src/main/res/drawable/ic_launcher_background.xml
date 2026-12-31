@@ -8,16 +8,16 @@
     <path
         android:fillColor="#F7F4EC"
         android:pathData="M0,0h108v108h-108z" />
-    <!-- Subtle warm paper halo in the center -->
+    <!-- Subtle warm paper halo centered inside adaptive mask -->
     <path
         android:fillColor="#EFE9DA"
-        android:fillAlpha="0.65"
-        android:pathData="M54,18 A36,36 0 1,0 54,90 A36,36 0 1,0 54,18 Z" />
-    <!-- Delicate hairline seal ring -->
+        android:fillAlpha="0.72"
+        android:pathData="M54,20 A34,34 0 1,0 54,88 A34,34 0 1,0 54,20 Z" />
+    <!-- Delicate hairline seal ring comfortably inside 66dp safe zone (radius 30) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#CEC4B4"
-        android:strokeAlpha="0.45"
-        android:strokeWidth="1.2"
-        android:pathData="M54,23 A31,31 0 1,0 54,85 A31,31 0 1,0 54,23 Z" />
+        android:strokeAlpha="0.48"
+        android:strokeWidth="1.1"
+        android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
 </vector>

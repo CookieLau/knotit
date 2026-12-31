@@ -1,9 +1,8 @@
 package com.knotit.app.data.local
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -24,10 +23,10 @@ interface KnotPhotoDao {
     @Query("SELECT * FROM knot_photos WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): KnotPhotoEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(photo: KnotPhotoEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(photos: List<KnotPhotoEntity>)
 
     @Query("UPDATE knot_photos SET deleted_at = :deletedAt, updated_at = :deletedAt, sync_status = :syncStatus WHERE id = :id")

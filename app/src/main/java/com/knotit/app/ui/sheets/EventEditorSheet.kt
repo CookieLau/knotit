@@ -77,8 +77,8 @@ private data class EventEditorSnapshot(
  *
  * - Explicit primary confirmation button (`确认创建` / `确认保存`).
  * - Scrim tap, swipe down, or Back cancels (with unsaved-changes confirmation when modified).
- * - For 1st-level events, includes an inline expandable **二级细项** section so users can add/edit
- *   2nd-level sub-events and persist them atomically with the parent event.
+ * - For top-level events, includes an inline expandable **子项** section so users can add/edit
+ *   child items and persist them atomically with the parent event.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -320,9 +320,9 @@ fun EventEditorSheet(
             ) {
                 Text(
                     text = when {
-                        existing != null -> if (isChild) "编辑二级事件" else "编辑事件"
-                        isChild -> "新增二级事件"
-                        else -> "新增结绳事件"
+                        existing != null -> if (isChild) "编辑子项" else "编辑事项"
+                        isChild -> "新建子项"
+                        else -> "新增事项"
                     },
                     style = typography.sectionTitle,
                     color = colors.textPrimary,
@@ -421,7 +421,7 @@ fun EventEditorSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "二级细项",
+                                text = "子项",
                                 style = typography.body,
                                 color = colors.textPrimary,
                             )
@@ -481,7 +481,7 @@ fun EventEditorSheet(
                                                     if (item.key == draft.key) item.copy(name = limited) else item
                                                 }
                                             },
-                                            placeholder = "二级细项名称，如：胸部训练",
+                                            placeholder = "子项名称，如：胸部训练",
                                             modifier = Modifier.weight(1f),
                                         )
 
@@ -551,7 +551,7 @@ fun EventEditorSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "+ 添加二级事件",
+                                    text = "+ 添加子项",
                                     style = typography.bodySmall,
                                     color = colors.textSecondary,
                                 )
@@ -576,7 +576,7 @@ fun EventEditorSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "删除此事件",
+                        text = if (isChild) "删除此子项" else "删除此事项",
                         style = typography.bodySmall,
                         color = colors.sealRed,
                         modifier = Modifier
@@ -603,7 +603,7 @@ fun EventEditorSheet(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("删除「${existing?.name.orEmpty()}」？") },
-            text = { Text(if (isChild) "该事件的所有记录将一并删除。" else "该事件、其二级事件及所有记录将一并删除。") },
+            text = { Text(if (isChild) "该子项的所有记录将一并删除。" else "该事项、其子项及所有记录将一并删除。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -103,12 +104,15 @@ fun Modifier.paperTexture(
 fun HeroWatermarkBackground(
     modifier: Modifier = Modifier,
     scrollOffsetPx: Float = 0f,
+    collapseProgress: Float = 0f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = KnotTheme.colors
+    val clampedProgress = collapseProgress.coerceIn(0f, 1f)
 
     Box(
         modifier = modifier
+            .clipToBounds()
             .background(colors.bgPrimary)
             .paperTexture(opacity = 0.03f, isDark = colors.isDark),
     ) {
@@ -117,65 +121,72 @@ fun HeroWatermarkBackground(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val fadeHeight = 48.dp.toPx().coerceAtMost(h * 0.45f)
-            val fadeStartRatio = ((h - fadeHeight) / h).coerceIn(0.45f, 0.92f)
+            val fadeHeight = 56.dp.toPx().coerceAtMost(h * 0.45f)
+            val fadeStartRatio = ((h - fadeHeight) / h).coerceIn(0.45f, 0.90f)
+            val topTintAlpha = (1f - clampedProgress * 0.65f).coerceIn(0.35f, 1f)
 
             // Base vertical warm gradient from bgHeroTop into bgPrimary
             drawRect(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0f to colors.bgHeroTop,
-                        fadeStartRatio to colors.bgHeroTop.copy(alpha = 0.55f),
+                        0f to colors.bgHeroTop.copy(alpha = topTintAlpha),
+                        fadeStartRatio to colors.bgHeroTop.copy(alpha = 0.58f * topTintAlpha),
                         1f to colors.bgPrimary,
                     )
                 )
             )
 
-            // Subtle parallax shift for diagonal hemp rope & knot watermarks
-            val parallaxY = -(scrollOffsetPx * 0.12f).coerceIn(-28.dp.toPx(), 28.dp.toPx())
-            val watermarkColor = colors.ropeBase.copy(alpha = if (colors.isDark) 0.08f else 0.075f)
-            val watermarkHighlight = colors.ropeHighlight.copy(alpha = if (colors.isDark) 0.065f else 0.06f)
+            // Subtle parallax shift & gentle fade for diagonal hemp rope & knot watermarks
+            val watermarkVisibility = (1f - clampedProgress * 1.15f).coerceIn(0f, 1f)
+            if (watermarkVisibility > 0.01f) {
+                val parallaxY = -(scrollOffsetPx * 0.16f).coerceIn(-36.dp.toPx(), 36.dp.toPx())
+                val scale = 1f - clampedProgress * 0.08f
+                val baseAlpha = (if (colors.isDark) 0.09f else 0.085f) * watermarkVisibility
+                val highlightAlpha = (if (colors.isDark) 0.07f else 0.065f) * watermarkVisibility
+                val watermarkColor = colors.ropeBase.copy(alpha = baseAlpha)
+                val watermarkHighlight = colors.ropeHighlight.copy(alpha = highlightAlpha)
 
-            // Diagonal relaxed rope 1 (upper right sweeping gently down-left)
-            drawWatermarkRopeStrand(
-                start = Offset(w * 0.52f, -h * 0.08f + parallaxY),
-                ctrl1 = Offset(w * 0.68f, h * 0.24f + parallaxY),
-                ctrl2 = Offset(w * 0.86f, h * 0.36f + parallaxY),
-                end = Offset(w * 1.08f, h * 0.62f + parallaxY),
-                knotT = 0.48f,
-                knotRadius = 18.dp.toPx(),
-                strokeColor = watermarkColor,
-                highlightColor = watermarkHighlight,
-                strokeWidth = 2.6.dp.toPx(),
-            )
+                // Diagonal relaxed rope 1 (upper right sweeping gently down-right)
+                drawWatermarkRopeStrand(
+                    start = Offset(w * 0.48f, -h * 0.08f + parallaxY),
+                    ctrl1 = Offset(w * 0.66f, h * 0.24f + parallaxY),
+                    ctrl2 = Offset(w * 0.84f, h * 0.38f + parallaxY),
+                    end = Offset(w * 1.08f, h * 0.66f + parallaxY),
+                    knotT = 0.48f,
+                    knotRadius = 20.dp.toPx() * scale,
+                    strokeColor = watermarkColor,
+                    highlightColor = watermarkHighlight,
+                    strokeWidth = 2.6.dp.toPx(),
+                )
 
-            // Diagonal relaxed rope 2 (mid-right gentle arc)
-            drawWatermarkRopeStrand(
-                start = Offset(w * 0.72f, -h * 0.04f + parallaxY * 0.7f),
-                ctrl1 = Offset(w * 0.80f, h * 0.18f + parallaxY * 0.7f),
-                ctrl2 = Offset(w * 0.92f, h * 0.30f + parallaxY * 0.7f),
-                end = Offset(w * 1.06f, h * 0.46f + parallaxY * 0.7f),
-                knotT = 0.56f,
-                knotRadius = 12.dp.toPx(),
-                strokeColor = watermarkColor.copy(alpha = watermarkColor.alpha * 0.82f),
-                highlightColor = watermarkHighlight,
-                strokeWidth = 2.0.dp.toPx(),
-            )
+                // Diagonal relaxed rope 2 (mid-right gentle arc)
+                drawWatermarkRopeStrand(
+                    start = Offset(w * 0.70f, -h * 0.04f + parallaxY * 0.7f),
+                    ctrl1 = Offset(w * 0.79f, h * 0.18f + parallaxY * 0.7f),
+                    ctrl2 = Offset(w * 0.92f, h * 0.32f + parallaxY * 0.7f),
+                    end = Offset(w * 1.06f, h * 0.48f + parallaxY * 0.7f),
+                    knotT = 0.56f,
+                    knotRadius = 13.dp.toPx() * scale,
+                    strokeColor = watermarkColor.copy(alpha = watermarkColor.alpha * 0.82f),
+                    highlightColor = watermarkHighlight,
+                    strokeWidth = 2.0.dp.toPx(),
+                )
 
-            // Diagonal relaxed rope 3 (soft left-side counter-balance)
-            drawWatermarkRopeStrand(
-                start = Offset(-w * 0.06f, h * 0.14f + parallaxY * 0.5f),
-                ctrl1 = Offset(w * 0.10f, h * 0.36f + parallaxY * 0.5f),
-                ctrl2 = Offset(w * 0.22f, h * 0.52f + parallaxY * 0.5f),
-                end = Offset(w * 0.36f, h * 0.88f + parallaxY * 0.5f),
-                knotT = 0.42f,
-                knotRadius = 14.dp.toPx(),
-                strokeColor = watermarkColor.copy(alpha = watermarkColor.alpha * 0.72f),
-                highlightColor = watermarkHighlight,
-                strokeWidth = 2.0.dp.toPx(),
-            )
+                // Diagonal relaxed rope 3 (soft left-side counter-balance)
+                drawWatermarkRopeStrand(
+                    start = Offset(-w * 0.06f, h * 0.18f + parallaxY * 0.5f),
+                    ctrl1 = Offset(w * 0.10f, h * 0.40f + parallaxY * 0.5f),
+                    ctrl2 = Offset(w * 0.22f, h * 0.56f + parallaxY * 0.5f),
+                    end = Offset(w * 0.38f, h * 0.90f + parallaxY * 0.5f),
+                    knotT = 0.42f,
+                    knotRadius = 15.dp.toPx() * scale,
+                    strokeColor = watermarkColor.copy(alpha = watermarkColor.alpha * 0.72f),
+                    highlightColor = watermarkHighlight,
+                    strokeWidth = 2.0.dp.toPx(),
+                )
+            }
 
-            // Seamless 48.dp bottom fade mask into bgPrimary
+            // Seamless bottom fade mask into bgPrimary
             drawRect(
                 brush = Brush.verticalGradient(
                     colorStops = arrayOf(

@@ -33,9 +33,11 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontFamily
+import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
@@ -54,6 +56,9 @@ class WeekRopeWidget : GlanceAppWidget() {
         val initialEventId = WidgetPrefs.getEventId(context, widgetId)
         val initialSnap = initialEventId?.let { runCatching { WidgetData.load(context, it) }.getOrNull() }
         val initialDark = initialSnap?.isDark ?: runCatching { WidgetData.isDark(context) }.getOrDefault(false)
+        val initialFeedback = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            WidgetPrefs.getActiveTieFeedback(context, widgetId)
+        } else null
         val renderDensity = context.resources.displayMetrics.density.coerceIn(1f, 2.5f)
 
         provideContent {
@@ -68,7 +73,10 @@ class WeekRopeWidget : GlanceAppWidget() {
                         val eventId = WidgetPrefs.getEventId(context, widgetId)
                         val snap = eventId?.let { runCatching { WidgetData.load(context, it) }.getOrNull() }
                         val dark = snap?.isDark ?: runCatching { WidgetData.isDark(context) }.getOrDefault(false)
-                        CachedWidgetState(eventId, snap, dark, refreshNonce)
+                        val fb = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                            WidgetPrefs.getActiveTieFeedback(context, widgetId)
+                        } else null
+                        CachedWidgetState(eventId, snap, dark, refreshNonce, fb)
                     }
                     WidgetRenderCache.put(widgetId, fresh)
                     reloadedState = fresh
@@ -82,6 +90,8 @@ class WeekRopeWidget : GlanceAppWidget() {
             }
             val boundSnap = if (activeCached != null) activeCached.snapshot else initialSnap
             val isDark = activeCached?.isDark ?: initialDark
+            val activeFeedback = (if (activeCached != null) activeCached.feedback else initialFeedback)
+                ?.takeIf { it.expiresAtMillis > System.currentTimeMillis() }
             val isDemo = boundSnap == null
             val displaySnap = boundSnap ?: remember(isDark) { WidgetData.sampleSnapshot(isDark) }
 
@@ -89,7 +99,7 @@ class WeekRopeWidget : GlanceAppWidget() {
                 runCatching {
                     WidgetBitmapRenderer.renderWeekRopeBitmap(
                         widthPx = (280 * renderDensity).toInt(),
-                        heightPx = (48 * renderDensity).toInt(),
+                        heightPx = (56 * renderDensity).toInt(),
                         density = renderDensity,
                         days = displaySnap.weekDays,
                         isDark = isDark,
@@ -104,6 +114,7 @@ class WeekRopeWidget : GlanceAppWidget() {
                 widgetId = widgetId,
                 snap = displaySnap,
                 isDemo = isDemo,
+                feedback = if (isDemo) null else activeFeedback,
                 bitmap = bitmap,
                 colors = colorsFor(isDark),
             )
@@ -116,6 +127,7 @@ class WeekRopeWidget : GlanceAppWidget() {
         widgetId: Int,
         snap: WidgetSnapshot,
         isDemo: Boolean,
+        feedback: WidgetTieFeedback?,
         bitmap: Bitmap?,
         colors: KnotColors,
     ) {
@@ -129,8 +141,9 @@ class WeekRopeWidget : GlanceAppWidget() {
             )
 
         val subtitle = when {
-            isDemo -> "示例 · 点击配置事件"
-            snap.daysCount == null && snap.todayCount == 0 -> "今日可系首结"
+            feedback != null -> "已系一结 ✓"
+            isDemo -> "示例 · 点击配置事项"
+            snap.totalLogs == 0 -> "尚未系结 · 轻点右侧系首结"
             else -> snap.statusText.ifBlank { "今日可系首结" }
         }
 
@@ -141,25 +154,46 @@ class WeekRopeWidget : GlanceAppWidget() {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     Text(
-                        snap.name,
+                        text = snap.name,
                         maxLines = 1,
                         style = TextStyle(
                             color = ColorProvider(colors.textPrimary),
                             fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                         ),
                     )
                     Text(
-                        subtitle,
+                        text = subtitle,
                         maxLines = 1,
                         style = TextStyle(
-                            color = ColorProvider(if (isDemo) colors.textMuted else colors.textSecondary),
+                            color = ColorProvider(
+                                when {
+                                    feedback != null -> colors.sealRed
+                                    isDemo -> colors.textMuted
+                                    else -> colors.textSecondary
+                                }
+                            ),
+                            fontWeight = if (feedback != null) FontWeight.Bold else FontWeight.Normal,
                             fontSize = 11.sp,
                         ),
                     )
                 }
-                if (!isDemo && snap.canTie) {
-                    StampButton(snap.eventId, colors, 34)
+                if (feedback != null) {
+                    Spacer(GlanceModifier.width(8.dp))
+                    UndoPillButton(
+                        logId = feedback.logId,
+                        colors = colors,
+                        compact = false,
+                    )
+                } else if (!isDemo && snap.canTie) {
+                    Spacer(GlanceModifier.width(8.dp))
+                    StampButton(
+                        eventId = snap.eventId,
+                        eventName = snap.name,
+                        colors = colors,
+                        sizeDp = 34,
+                    )
                 }
             }
             Spacer(GlanceModifier.height(4.dp))
@@ -167,7 +201,7 @@ class WeekRopeWidget : GlanceAppWidget() {
                 Image(
                     provider = ImageProvider(bitmap),
                     contentDescription = null,
-                    modifier = GlanceModifier.fillMaxWidth().height(48.dp),
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
                     contentScale = ContentScale.Fit,
                 )
             }
@@ -179,6 +213,7 @@ class WeekRopeWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = WeekRopeWidget()
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         appWidgetIds.forEach {
+            WidgetFeedbackClearWorker.cancel(context, it)
             WidgetPrefs.remove(context, it)
             WidgetRenderCache.remove(it)
         }

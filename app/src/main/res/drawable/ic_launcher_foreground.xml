@@ -6,90 +6,88 @@
     android:viewportHeight="108">
     <!--
         Oriental Minimalist Symmetrical Chinese Knot (结绳记)
-        Centered cleanly within the 66dp adaptive icon safe zone (21..87).
-        Hemp rope base (#CEC4B4) + Ochre mineral knot (#B5654D).
+        Centered cleanly within the 66dp adaptive icon safe zone (21..87, radius 33 around 54,54).
+        Hemp rope base (#CEC4B4) + highlight (#DFD7C9) + Ochre mineral knot (#B5654D).
     -->
 
-    <!-- Horizontal hemp rope passing through the knot -->
+    <!-- Horizontal hemp rope passing through the knot (x: 26..82, well inside 21..87 safe zone) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#CEC4B4"
-        android:strokeWidth="4.6"
+        android:strokeWidth="4.4"
         android:strokeLineCap="round"
-        android:pathData="M24,54 L84,54" />
+        android:pathData="M26,54 L82,54" />
     <!-- Subtle hemp highlight thread -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#DFD7C9"
-        android:strokeWidth="1.4"
+        android:strokeWidth="1.3"
         android:strokeLineCap="round"
-        android:pathData="M25,52.8 L83,52.8" />
+        android:pathData="M27,52.8 L81,52.8" />
 
-    <!-- Subtle bottom tassel cords -->
+    <!-- Subtle bottom tassel cords emerging cleanly from below the knot (max y ~81.5, radius ~28 <= 33) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#CEC4B4"
-        android:strokeWidth="3.2"
+        android:strokeWidth="3.0"
         android:strokeLineCap="round"
-        android:pathData="M50.5,69 C49.5,74.5 48.2,78.5 47,81.5" />
+        android:pathData="M50.2,72.5 C49.4,75.8 48.4,78.6 47.4,81.0" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#CEC4B4"
-        android:strokeWidth="3.2"
+        android:strokeWidth="3.0"
         android:strokeLineCap="round"
-        android:pathData="M57.5,69 C58.5,74.5 59.8,78.5 61,81.5" />
+        android:pathData="M57.8,72.5 C58.6,75.8 59.6,78.6 60.6,81.0" />
 
-    <!-- Top suspension loop -->
+    <!-- Top suspension loop (min y ~28.8, radius ~25.2 <= 33) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#CEC4B4"
-        android:strokeWidth="3.2"
+        android:strokeWidth="3.0"
         android:strokeLineCap="round"
-        android:pathData="M50,35 C50,27.5 58,27.5 58,35" />
+        android:pathData="M50.2,35 C50.2,28.2 57.8,28.2 57.8,35" />
 
-    <!-- Symmetrical braided Chinese knot outer four-petal loop (赭石 #B5654D) -->
-    <!-- Background clearance halo to create woven over/under depth -->
+    <!-- Symmetrical braided Chinese knot outer four-petal loop clearance halo -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#F7F4EC"
-        android:strokeWidth="8.2"
+        android:strokeWidth="8.0"
         android:strokeLineJoin="round"
         android:strokeLineCap="round"
-        android:pathData="M54,34 C61,34 65,38 65,43 C70,43 74,47 74,54 C74,61 70,65 65,65 C65,70 61,74 54,74 C47,74 43,70 43,65 C38,65 34,61 34,54 C34,47 38,43 43,43 C43,38 47,34 54,34 Z" />
+        android:pathData="M54,35 C60.5,35 64.5,39 64.5,43.5 C69,43.5 73,47.5 73,54 C73,60.5 69,64.5 64.5,64.5 C64.5,69 60.5,73 54,73 C47.5,73 43.5,69 43.5,64.5 C39,64.5 35,60.5 35,54 C35,47.5 39,43.5 43.5,43.5 C43.5,39 47.5,35 54,35 Z" />
 
     <!-- Primary woven knot loop in 赭石 (#B5654D) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#B5654D"
-        android:strokeWidth="4.8"
+        android:strokeWidth="4.6"
         android:strokeLineJoin="round"
         android:strokeLineCap="round"
-        android:pathData="M54,34 C61,34 65,38 65,43 C70,43 74,47 74,54 C74,61 70,65 65,65 C65,70 61,74 54,74 C47,74 43,70 43,65 C38,65 34,61 34,54 C34,47 38,43 43,43 C43,38 47,34 54,34 Z" />
+        android:pathData="M54,35 C60.5,35 64.5,39 64.5,43.5 C69,43.5 73,47.5 73,54 C73,60.5 69,64.5 64.5,64.5 C64.5,69 60.5,73 54,73 C47.5,73 43.5,69 43.5,64.5 C39,64.5 35,60.5 35,54 C35,47.5 39,43.5 43.5,43.5 C43.5,39 47.5,35 54,35 Z" />
 
     <!-- Inner diamond weave (diagonal over-under cross) -->
-    <!-- Under-strand (top-left to bottom-right) -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#B5654D"
-        android:strokeWidth="4.4"
+        android:strokeWidth="4.2"
         android:strokeLineCap="round"
-        android:pathData="M43.5,43.5 L64.5,64.5" />
+        android:pathData="M44,44 L64,64" />
 
-    <!-- Over-strand clearance gap (bottom-left to top-right) -->
+    <!-- Over-strand clearance gap -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#F7F4EC"
-        android:strokeWidth="7.4"
+        android:strokeWidth="7.2"
         android:strokeLineCap="round"
-        android:pathData="M47,61 L61,47" />
+        android:pathData="M47.5,60.5 L60.5,47.5" />
 
-    <!-- Over-strand (bottom-left to top-right) -->
+    <!-- Over-strand -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#B5654D"
-        android:strokeWidth="4.4"
+        android:strokeWidth="4.2"
         android:strokeLineCap="round"
-        android:pathData="M43.5,64.5 L64.5,43.5" />
+        android:pathData="M44,64 L64,44" />
 
     <!-- Central mineral bead highlight -->
     <path

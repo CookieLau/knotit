@@ -136,7 +136,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val tab = intent?.getStringExtra("open_tab") ?: return
+        if (intent == null) return
+        val data = intent.data
+        if (data?.scheme.equals("knotit", ignoreCase = true) &&
+            data?.host.equals("auth", ignoreCase = true)
+        ) {
+            AppContainer.getInstance(this).authSyncManager.handleOAuthIntent(intent)
+            return
+        }
+        val tab = intent.getStringExtra("open_tab") ?: return
         deepLink = DeepLink(tab, intent.getStringExtra("event_id"))
     }
 }

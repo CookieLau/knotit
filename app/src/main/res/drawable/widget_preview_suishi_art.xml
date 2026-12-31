@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="34dp"
+    android:viewportWidth="44"
+    android:viewportHeight="34">
+    <!-- Vertical hanging hemp rope -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CEC4B4"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:pathData="M22,0 L22,29" />
+    <!-- Hemp highlight ticks -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#DFD7C9"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round"
+        android:pathData="M20.8,5 L23.2,7 M20.8,10 L23.2,12" />
+    <!-- Frayed end tassel -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CEC4B4"
+        android:strokeWidth="1.2"
+        android:strokeLineCap="round"
+        android:pathData="M22,29 L19.8,33 M22,29 L22,33.5 M22,29 L24.2,33" />
+    <!-- 赭石 braided single flat knot with Xuan paper clearance -->
+    <path
+        android:fillColor="#EFECE3"
+        android:pathData="M22,12.2 A10.5,8.2 0 1,0 22,28.6 A10.5,8.2 0 1,0 22,12.2 Z" />
+    <path
+        android:fillColor="#B5654D"
+        android:pathData="M22,13.4 A9.3,7.0 0 1,0 22,27.4 A9.3,7.0 0 1,0 22,13.4 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#EFECE3"
+        android:strokeWidth="6.0"
+        android:strokeLineCap="round"
+        android:pathData="M17.2,16.2 L26.8,24.6" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B5654D"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round"
+        android:pathData="M17.2,16.2 L26.8,24.6" />
+</vector>

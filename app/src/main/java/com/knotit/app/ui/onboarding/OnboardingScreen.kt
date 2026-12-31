@@ -264,7 +264,7 @@ private fun OnboardingPageFeatures() {
         )
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "一触即可系结，支持二级细项与四类轻盈节律。\n在周绳、月折绳与年珠阵之间自在切换，\n回望每一段日子的疏密与冷暖。",
+            text = "一触即可系结，支持细分子项与四类轻盈节律。\n在周绳、月折绳与年珠阵之间自在切换，\n回望每一段日子的疏密与冷暖。",
             style = typography.heroNarrative.copy(lineHeight = 27.sp),
             color = colors.textSecondary,
             textAlign = TextAlign.Center,
@@ -274,7 +274,7 @@ private fun OnboardingPageFeatures() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OnboardingTag("二级分类")
+            OnboardingTag("子项归类")
             OnboardingTag("四种节律")
             OnboardingTag("周 · 月 · 年")
         }

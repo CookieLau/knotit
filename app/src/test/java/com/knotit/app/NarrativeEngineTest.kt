@@ -7,6 +7,7 @@ import com.knotit.app.domain.NarrativeEngine
 import com.knotit.app.domain.NarrativePriority
 import com.knotit.app.domain.NarrativePrompt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -111,15 +112,136 @@ class NarrativeEngineTest {
     }
 
     @Test
-    fun emptyState_returnsWarmWelcomePrompt() {
+    fun emptyState_andBlankDisplayNameFallbackToTraveler() {
         val prompts = NarrativeEngine.generatePrompts(
-            displayName = "旅人",
+            displayName = "   ",
             allEvents = emptyList(),
             allLogs = emptyList(),
             today = today
         )
         assertEquals(1, prompts.size)
         val welcome = prompts.single() as NarrativePrompt.Welcome
+        assertEquals("旅人", welcome.displayName)
         assertEquals("欢迎回来，旅人 · 时光绳上已系下 0 个结。", welcome.message)
+    }
+
+    @Test
+    fun totalKnotMilestones_emittedAtTensUnder100AndHundredsAbove() {
+        val event = EventEntity(
+            id = "e1",
+            name = "阅读",
+            colorKey = "01",
+            cadenceType = CadenceType.CONTINUOUS.wireValue,
+            reminderEnabled = false,
+            createdAt = 100L,
+            updatedAt = 100L
+        )
+        fun makeLogs(n: Int) = (1..n).map { i ->
+            KnotLogEntity(
+                id = "l$i",
+                eventId = "e1",
+                occurredAt = i * 1000L,
+                localDate = today.toString(),
+                createdAt = i * 1000L,
+                updatedAt = i * 1000L
+            )
+        }
+
+        val at10 = NarrativeEngine.generatePrompts("旅人", listOf(event), makeLogs(10), today)
+        assertTrue(at10.any { it is NarrativePrompt.Milestone && it.milestoneValue == 10 })
+
+        val at15 = NarrativeEngine.generatePrompts("旅人", listOf(event), makeLogs(15), today)
+        assertFalse(at15.any { it is NarrativePrompt.Milestone })
+
+        val at100 = NarrativeEngine.generatePrompts("旅人", listOf(event), makeLogs(100), today)
+        assertTrue(at100.any { it is NarrativePrompt.Milestone && it.milestoneValue == 100 })
+
+        val at150 = NarrativeEngine.generatePrompts("旅人", listOf(event), makeLogs(150), today)
+        assertFalse(at150.any { it is NarrativePrompt.Milestone })
+    }
+
+    @Test
+    fun continuousGapAndAnniversaryReminders_generateExpectedNaturalPrompts() {
+        val reading = EventEntity(
+            id = "reading",
+            name = "读书",
+            colorKey = "01",
+            cadenceType = CadenceType.CONTINUOUS.wireValue,
+            thresholdDays = 3,
+            reminderEnabled = true,
+            createdAt = 100L,
+            updatedAt = 100L
+        )
+        val anniversaryToday = EventEntity(
+            id = "anniv_today",
+            name = "结婚纪念日",
+            colorKey = "02",
+            cadenceType = CadenceType.ANNIVERSARY.wireValue,
+            anchorDate = "2020-12-30",
+            remindAdvanceDays = 3,
+            reminderEnabled = true,
+            createdAt = 101L,
+            updatedAt = 101L
+        )
+        val anniversarySoon = EventEntity(
+            id = "anniv_soon",
+            name = "妈妈生日",
+            colorKey = "03",
+            cadenceType = CadenceType.ANNIVERSARY.wireValue,
+            anchorDate = "01-01",
+            remindAdvanceDays = 3,
+            reminderEnabled = true,
+            createdAt = 102L,
+            updatedAt = 102L
+        )
+
+        val logs = listOf(
+            KnotLogEntity(
+                id = "r1",
+                eventId = "reading",
+                occurredAt = 1000L,
+                localDate = today.minusDays(4).toString(),
+                createdAt = 1000L,
+                updatedAt = 1000L
+            )
+        )
+
+        val prompts = NarrativeEngine.generatePrompts(
+            displayName = "阿青",
+            allEvents = listOf(reading, anniversaryToday, anniversarySoon),
+            allLogs = logs,
+            today = today
+        )
+
+        val reminders = prompts.filterIsInstance<NarrativePrompt.ReminderDue>()
+        assertEquals(3, reminders.size)
+        assertTrue(reminders.any { it.event.id == "reading" && it.message.contains("空了 4 天") })
+        assertTrue(reminders.any { it.event.id == "anniv_today" && it.message.contains("今天是「结婚纪念日」") })
+        assertTrue(reminders.any { it.event.id == "anniv_soon" && it.message.contains("还有 2 天") })
+    }
+
+    @Test
+    fun pendingSubSelectionWithoutActiveChildren_isSkipped() {
+        val soloParent = EventEntity(
+            id = "solo",
+            name = "冥想",
+            colorKey = "01",
+            cadenceType = CadenceType.CONTINUOUS.wireValue,
+            reminderEnabled = false,
+            createdAt = 100L,
+            updatedAt = 100L
+        )
+        val pendingLog = KnotLogEntity(
+            id = "p1",
+            eventId = "solo",
+            occurredAt = 1000L,
+            localDate = today.toString(),
+            pendingSubSelection = true,
+            createdAt = 1000L,
+            updatedAt = 1000L
+        )
+
+        val prompts = NarrativeEngine.generatePrompts("旅人", listOf(soloParent), listOf(pendingLog), today)
+        assertFalse(prompts.any { it is NarrativePrompt.PendingSubSelection })
     }
 }

@@ -2,12 +2,14 @@ package com.knotit.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +22,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,25 +35,36 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,7 +82,11 @@ import com.knotit.app.ui.components.SoftPaperCard
 import com.knotit.app.ui.components.UndoKnotToast
 import com.knotit.app.ui.sheets.EventEditorSheet
 import com.knotit.app.ui.sheets.LogDetailSheet
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.TextStyle
+import java.util.Locale
 
 private data class EditorRequest(val eventId: String?, val parentId: String?)
 
@@ -83,34 +102,94 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     var editor by remember { mutableStateOf<EditorRequest?>(null) }
     var detailLogId by remember { mutableStateOf<String?>(null) }
 
+    // Generous ~30% screen height Hero Banner that smoothly shrinks & disappears on scroll
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val expandedHeroContentHeight = (screenHeightDp * 0.30f).dp.coerceIn(220.dp, 300.dp)
+    val compactBarContentHeight = 56.dp
+    val density = LocalDensity.current
+    val statusBarTopDp = WindowInsets.safeDrawing
+        .only(WindowInsetsSides.Top)
+        .asPaddingValues()
+        .calculateTopPadding()
+    val defaultHeroTotalHeightPx = with(density) { (statusBarTopDp + expandedHeroContentHeight).toPx() }
+    val compactTotalHeightPx = with(density) { (statusBarTopDp + compactBarContentHeight).toPx() }
+    var measuredHeroHeightPx by remember(defaultHeroTotalHeightPx) {
+        mutableFloatStateOf(defaultHeroTotalHeightPx)
+    }
+    val collapseRangePx = (measuredHeroHeightPx - compactTotalHeightPx).coerceAtLeast(1f)
+
+    val bannerScrollPx by remember(collapseRangePx) {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex == 0) {
+                listState.firstVisibleItemScrollOffset.toFloat().coerceAtMost(collapseRangePx)
+            } else {
+                collapseRangePx
+            }
+        }
+    }
+    val collapseProgress by remember(collapseRangePx) {
+        derivedStateOf { (bannerScrollPx / collapseRangePx).coerceIn(0f, 1f) }
+    }
+    val compactHeaderAlpha = ((collapseProgress - 0.55f) / 0.45f).coerceIn(0f, 1f)
+
+    val dateSubtitle = remember(state.today) {
+        val weekday = state.today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+        "${state.today.monthValue}月${state.today.dayOfMonth}日 · $weekday"
+    }
+
     Box(modifier = modifier.fillMaxSize().background(colors.bgPrimary)) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = contentBottomPadding + 72.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                HeroWatermarkBackground(modifier = Modifier.fillMaxWidth()) {
+            item(key = "hero_banner") {
+                HeroWatermarkBackground(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            if (size.height > 0) measuredHeroHeightPx = size.height.toFloat()
+                        },
+                    scrollOffsetPx = bannerScrollPx,
+                    collapseProgress = collapseProgress,
+                ) {
                     HeroPager(
+                        today = state.today,
                         prompts = state.prompts,
                         onResolve = viewModel::resolvePending,
                         onTie = viewModel::tie,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = statusBarTopDp + expandedHeroContentHeight)
+                            .graphicsLayer {
+                                alpha = (1f - collapseProgress * 1.45f).coerceIn(0f, 1f)
+                                val scale = 1f - collapseProgress * 0.05f
+                                scaleX = scale
+                                scaleY = scale
+                                translationY = bannerScrollPx * 0.24f
+                            }
                             .windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                             )
-                            .padding(horizontal = 20.dp, vertical = 20.dp),
+                            .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 28.dp),
                     )
                 }
             }
 
             if (state.loaded && state.cards.isEmpty()) {
-                item { EmptyState(onTemplate = viewModel::addTemplate, onNew = { editor = EditorRequest(null, null) }) }
+                item(key = "empty_state") {
+                    EmptyState(
+                        onTemplate = viewModel::addTemplate,
+                        onNew = { editor = EditorRequest(null, null) },
+                    )
+                }
             }
 
             items(state.cards, key = { it.event.id }) { card ->
@@ -127,32 +206,82 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
+        }
 
-            if (state.cards.isNotEmpty()) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(colors.textPrimary.copy(alpha = 0.05f))
-                                .clickable { editor = EditorRequest(null, null) }
-                                .padding(horizontal = 24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "+ 新增结绳事件",
-                                style = typography.body.copy(fontWeight = FontWeight.Medium),
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+        // Compact top header bar that smoothly fades in as the Hero Banner collapses away
+        if (compactHeaderAlpha > 0.01f) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = compactHeaderAlpha }
+                    .background(colors.bgPrimary.copy(alpha = 0.96f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                        .height(compactBarContentHeight)
+                        .then(
+                            if (compactHeaderAlpha > 0.5f) {
+                                Modifier.clickable {
+                                    scope.launch { listState.animateScrollToItem(0) }
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(start = 20.dp, end = 68.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "结绳记",
+                        style = typography.cardTitle,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = dateSubtitle,
+                        style = typography.caption,
+                        color = colors.textMuted,
+                        maxLines = 1,
+                    )
                 }
+                HorizontalDivider(
+                    thickness = 0.6.dp,
+                    color = colors.textPrimary.copy(alpha = 0.06f),
+                )
             }
+        }
+
+        // Pinned top-right '+' add button — always accessible regardless of banner collapse state
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
+                )
+                .padding(top = 8.dp, end = 16.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceSheet.copy(alpha = 0.90f))
+                .border(
+                    width = 0.8.dp,
+                    color = colors.textPrimary.copy(alpha = 0.06f),
+                    shape = CircleShape,
+                )
+                .clickable { editor = EditorRequest(null, null) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = "新增事项",
+                tint = colors.textPrimary,
+                modifier = Modifier.size(20.dp),
+            )
         }
 
         UndoKnotToast(
@@ -194,6 +323,7 @@ fun HomeScreen(
 
 @Composable
 private fun HeroPager(
+    today: LocalDate,
     prompts: List<NarrativePrompt>,
     onResolve: (String, String) -> Unit,
     onTie: (EventEntity) -> Unit,
@@ -208,27 +338,71 @@ private fun HeroPager(
         in 14..18 -> "下午好"
         else -> "晚安"
     }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(greeting, style = typography.heroGreeting, color = colors.textSecondary)
+    val dateLabel = remember(today) {
+        val weekday = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+        "${today.monthValue}月${today.dayOfMonth}日 · $weekday"
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 52.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = dateLabel,
+                style = typography.caption.copy(
+                    fontSize = 12.sp,
+                    letterSpacing = 0.8.sp,
+                ),
+                color = colors.textMuted,
+            )
+            Text(
+                text = greeting,
+                style = typography.heroGreeting.copy(
+                    fontSize = 28.sp,
+                    lineHeight = 36.sp,
+                ),
+                color = colors.textPrimary,
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
         if (prompts.isEmpty()) {
             Spacer(Modifier.height(64.dp))
         } else {
-            val pagerState = rememberPagerState(pageCount = { prompts.size })
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
-                PromptPage(prompts[page], onResolve, onTie)
-            }
-            if (prompts.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(prompts.size) { i ->
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i == pagerState.currentPage) colors.textPrimary.copy(alpha = 0.6f)
-                                    else colors.textPrimary.copy(alpha = 0.15f)
-                                )
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val pagerState = rememberPagerState(pageCount = { prompts.size })
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+                    PromptPage(prompts[page], onResolve, onTie)
+                }
+                if (prompts.size > 1) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(prompts.size) { i ->
+                            val selected = i == pagerState.currentPage
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (selected) 16.dp else 5.dp,
+                                label = "hero_pager_dot",
+                            )
+                            Box(
+                                Modifier
+                                    .height(5.dp)
+                                    .width(dotWidth)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) colors.textPrimary.copy(alpha = 0.55f)
+                                        else colors.textPrimary.copy(alpha = 0.16f)
+                                    )
+                            )
+                        }
                     }
                 }
             }
@@ -249,7 +423,14 @@ private fun PromptPage(
         modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(prompt.message, style = typography.heroNarrative, color = colors.textPrimary)
+        Text(
+            text = prompt.message,
+            style = typography.heroNarrative.copy(
+                fontSize = 16.5.sp,
+                lineHeight = 26.sp,
+            ),
+            color = colors.textPrimary.copy(alpha = 0.90f),
+        )
         when (prompt) {
             is NarrativePrompt.PendingSubSelection -> FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -496,7 +677,7 @@ private fun EventCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = "+ 添加二级细项",
+                                text = "+ 添加子项",
                                 style = typography.bodySmall.copy(fontSize = 12.5.sp),
                                 color = colors.textSecondary,
                                 maxLines = 1,
@@ -509,7 +690,7 @@ private fun EventCard(
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("编辑") }, onClick = { menuOpen = false; onEdit(card.event) })
-            DropdownMenuItem(text = { Text("添加二级细项") }, onClick = { menuOpen = false; onAddChild() })
+            DropdownMenuItem(text = { Text("添加子项") }, onClick = { menuOpen = false; onAddChild() })
             DropdownMenuItem(text = { Text("上移") }, onClick = { menuOpen = false; onMove(card.event, -1) })
             DropdownMenuItem(text = { Text("下移") }, onClick = { menuOpen = false; onMove(card.event, 1) })
         }
@@ -551,7 +732,7 @@ private fun EmptyState(onTemplate: (StarterTemplate) -> Unit, onNew: () -> Unit)
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "+ 新增结绳事件",
+                text = "+ 新增事项",
                 style = typography.body.copy(fontWeight = FontWeight.Medium),
                 color = colors.textSecondary,
                 maxLines = 1,

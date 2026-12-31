@@ -2,104 +2,104 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F7F4EC"
-    android:gravity="center_horizontal"
+    android:background="@drawable/widget_preview_bg"
     android:orientation="vertical"
     android:paddingStart="12dp"
-    android:paddingTop="4dp"
+    android:paddingTop="8dp"
     android:paddingEnd="12dp"
     android:paddingBottom="10dp">
 
-    <!-- Top hanging hemp rope with 赭石 knot -->
-    <FrameLayout
-        android:layout_width="40dp"
-        android:layout_height="34dp">
-
-        <View
-            android:layout_width="3dp"
-            android:layout_height="26dp"
-            android:layout_gravity="center_horizontal|top"
-            android:background="#CEC4B4" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal|bottom"
-            android:includeFontPadding="false"
-            android:text="●"
-            android:textColor="#B5654D"
-            android:textSize="18sp" />
-    </FrameLayout>
-
-    <!-- Day counter -->
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="bottom"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="serif"
-            android:includeFontPadding="false"
-            android:text="6"
-            android:textColor="#2C2A27"
-            android:textSize="32sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
-            android:layout_marginBottom="4dp"
-            android:text="天"
-            android:textColor="#6E685F"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <!-- Bottom row: event name + 「系」 stamp -->
+    <!-- Top row: Event name + compact hanging hemp-knot badge -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <LinearLayout
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:ellipsize="end"
+            android:fontFamily="serif"
+            android:maxLines="1"
+            android:text="健身"
+            android:textColor="#2C2A27"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="serif"
-                android:maxLines="1"
-                android:text="健身"
-                android:textColor="#2C2A27"
-                android:textSize="13sp" />
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="28dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_preview_suishi_art" />
+    </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="连续 6 天"
-                android:textColor="#6E685F"
-                android:textSize="10sp" />
-        </LinearLayout>
+    <!-- Center focal block: contextual label + big serif metric -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
 
         <TextView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="#B5654D"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="已连续"
+            android:textColor="#6E685F"
+            android:textSize="11sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:text="6"
+                android:textColor="#2C2A27"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:layout_marginBottom="4dp"
+                android:text="天"
+                android:textColor="#6E685F"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom row: secondary status + 「系」 stamp -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="本月 12 结"
+            android:textColor="#6E685F"
+            android:textSize="11sp" />
+
+        <TextView
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_preview_stamp_bg"
             android:fontFamily="serif"
             android:gravity="center"
             android:text="系"

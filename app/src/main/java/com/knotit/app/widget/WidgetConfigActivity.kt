@@ -82,17 +82,17 @@ class WidgetConfigActivity : ComponentActivity() {
                         .navigationBarsPadding()
                         .padding(20.dp),
                 ) {
-                    Text("选择要展示的事件", style = KnotTheme.typography.screenTitle, color = colors.textPrimary)
+                    Text("选择要展示的事项", style = KnotTheme.typography.screenTitle, color = colors.textPrimary)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (savingUi) "正在更新桌面小组件…" else "可选一级或二级事件，配置后立即刷新",
+                        if (savingUi) "正在更新桌面小组件…" else "可选事项或子项，配置后立即刷新",
                         style = KnotTheme.typography.caption,
                         color = colors.textMuted,
                     )
                     Spacer(Modifier.height(14.dp))
                     if (loaded && ordered.isEmpty()) {
                         Text(
-                            "还没有事件，请先在应用内创建一个。",
+                            "还没有事项，请先在应用内创建一个。",
                             style = KnotTheme.typography.body,
                             color = colors.textSecondary,
                         )

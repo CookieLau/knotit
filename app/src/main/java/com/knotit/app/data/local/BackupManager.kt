@@ -1,6 +1,7 @@
 package com.knotit.app.data.local
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.knotit.app.BuildConfig
 import com.knotit.app.domain.CadenceType
 import kotlinx.coroutines.Dispatchers
@@ -93,7 +94,7 @@ data class ImportResult(
 object CsvFormatter {
 
     const val UTF8_BOM = "\uFEFF"
-    const val HEADER = "日期,开始时间,结束时间,一级事件,二级事件,待归类状态,节律类型,文字说明,含图片数量"
+    const val HEADER = "日期,开始时间,结束时间,事项分类,子项名称,待归类状态,节律类型,文字说明,含图片数量"
 
     private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -275,7 +276,7 @@ class BackupManager(
         outputStream.flush()
     }
 
-    private suspend fun mergeBackupData(data: BackupData): ImportResult {
+    private suspend fun mergeBackupData(data: BackupData): ImportResult = database.withTransaction {
         val eventDao = database.eventDao()
         val logDao = database.knotLogDao()
         val photoDao = database.knotPhotoDao()
@@ -312,7 +313,7 @@ class BackupManager(
             }
         }
 
-        return ImportResult(
+        ImportResult(
             eventsImported = eventsImported,
             logsImported = logsImported,
             photosImported = photosImported

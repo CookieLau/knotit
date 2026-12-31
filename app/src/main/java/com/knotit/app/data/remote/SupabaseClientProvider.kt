@@ -9,6 +9,9 @@ import io.github.jan.supabase.storage.Storage
 
 object SupabaseClientProvider {
 
+    const val OAUTH_SCHEME = "knotit"
+    const val OAUTH_HOST = "auth"
+
     @Volatile
     private var cachedClient: SupabaseClient? = null
 
@@ -22,7 +25,10 @@ object SupabaseClientProvider {
                 supabaseUrl = BuildConfig.SUPABASE_URL.trim(),
                 supabaseKey = BuildConfig.SUPABASE_ANON_KEY.trim()
             ) {
-                install(Auth)
+                install(Auth) {
+                    scheme = OAUTH_SCHEME
+                    host = OAUTH_HOST
+                }
                 install(Postgrest)
                 install(Storage)
             }.also { cachedClient = it }

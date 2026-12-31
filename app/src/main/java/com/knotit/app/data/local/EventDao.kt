@@ -1,10 +1,9 @@
 package com.knotit.app.data.local
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,10 +36,10 @@ interface EventDao {
     @Query("SELECT COALESCE(MAX(sort_order), -1) FROM events WHERE parent_id = :parentId AND deleted_at IS NULL")
     suspend fun getMaxChildSortOrder(parentId: String): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(event: EventEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(events: List<EventEntity>)
 
     @Update

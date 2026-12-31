@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -192,16 +193,18 @@ fun DayLogsSheet(
                         if (photos.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 photos.forEach { photo ->
-                                    AsyncImage(
-                                        model = photoCompressor.resolvePhotoFile(photo.localUri),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(56.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(colors.textPrimary.copy(alpha = 0.05f))
-                                            .clickable { previewPhotoUri = photo.localUri },
-                                    )
+                                    key(photo.id) {
+                                        AsyncImage(
+                                            model = photoCompressor.resolvePhotoFile(photo.localUri),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(colors.textPrimary.copy(alpha = 0.05f))
+                                                .clickable { previewPhotoUri = photo.localUri },
+                                        )
+                                    }
                                 }
                             }
                         }

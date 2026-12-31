@@ -189,11 +189,13 @@ fun LogDetailSheet(
     val persistedPhotos by photoFlow.collectAsState(initial = emptyList())
 
     val visiblePhotos = remember(persistedPhotos, pendingRemovedPhotoIds, pendingAddedPhotos) {
+        val persistedIds = persistedPhotos.mapTo(HashSet()) { it.id }
         buildList {
             persistedPhotos
                 .filter { it.id !in pendingRemovedPhotoIds }
                 .forEach { add(DisplayPhotoItem(id = it.id, localUri = it.localUri, isPending = false)) }
             pendingAddedPhotos
+                .filter { it.id !in persistedIds }
                 .forEach { add(DisplayPhotoItem(id = it.id, localUri = it.localUri, isPending = true)) }
         }
     }
@@ -523,35 +525,37 @@ fun LogDetailSheet(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     visiblePhotos.forEach { photo ->
-                        Box(modifier = Modifier.size(84.dp)) {
-                            AsyncImage(
-                                model = photoCompressor.resolvePhotoFile(photo.localUri),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.textPrimary.copy(alpha = 0.05f))
-                                    .clickable { previewPhotoUri = photo.localUri },
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.scrim)
-                                    .clickable {
-                                        if (photo.isPending) {
-                                            pendingAddedPhotos = pendingAddedPhotos.filterNot { it.id == photo.id }
-                                            photoCompressor.deletePhotoFile(photo.localUri)
-                                        } else {
-                                            pendingRemovedPhotoIds = pendingRemovedPhotoIds + photo.id
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("×", color = colors.surfaceSheet, style = typography.bodySmall)
+                        key(photo.id) {
+                            Box(modifier = Modifier.size(84.dp)) {
+                                AsyncImage(
+                                    model = photoCompressor.resolvePhotoFile(photo.localUri),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(colors.textPrimary.copy(alpha = 0.05f))
+                                        .clickable { previewPhotoUri = photo.localUri },
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.scrim)
+                                        .clickable {
+                                            if (photo.isPending) {
+                                                pendingAddedPhotos = pendingAddedPhotos.filterNot { it.id == photo.id }
+                                                photoCompressor.deletePhotoFile(photo.localUri)
+                                            } else {
+                                                pendingRemovedPhotoIds = pendingRemovedPhotoIds + photo.id
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("×", color = colors.surfaceSheet, style = typography.bodySmall)
+                                }
                             }
                         }
                     }
