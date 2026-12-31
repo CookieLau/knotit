@@ -12,7 +12,6 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.Google
-import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
@@ -55,11 +54,6 @@ sealed interface SyncResult {
     data class OfflineOrPaused(val userMessage: String) : SyncResult
 }
 
-sealed interface EmailSignUpOutcome {
-    data class SignedIn(val userId: String) : EmailSignUpOutcome
-    data class ConfirmationRequired(val email: String) : EmailSignUpOutcome
-}
-
 sealed interface AuthEvent {
     data class SignedIn(val message: String) : AuthEvent
     data class Error(val message: String) : AuthEvent
@@ -70,20 +64,10 @@ class GoogleProviderDisabledException :
 
 object AuthErrorMapper {
     const val GOOGLE_PROVIDER_DISABLED_MESSAGE =
-        "服务端尚未启用 Google 登录（请在 Supabase 控制台开启 Google Provider），您可先使用下方邮箱登录开启云同步"
+        "Google 登录尚未在云端启用，请稍后再试"
     const val OFFLINE_MESSAGE = "云端暂未连接，所有记录已安全保存在本机"
-    const val MIN_PASSWORD_LENGTH = 6
 
-    private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
     private val json = Json { ignoreUnknownKeys = true }
-
-    fun validateEmailAndPassword(email: String, password: String): String? {
-        val trimmed = email.trim()
-        if (trimmed.isEmpty()) return "请输入邮箱地址"
-        if (!EMAIL_REGEX.matches(trimmed)) return "邮箱格式不正确，请检查后重试"
-        if (password.length < MIN_PASSWORD_LENGTH) return "密码长度需至少 $MIN_PASSWORD_LENGTH 位"
-        return null
-    }
 
     fun isOAuthCallbackUri(scheme: String?, host: String?): Boolean {
         return scheme.equals(SupabaseClientProvider.OAUTH_SCHEME, ignoreCase = true) &&
@@ -129,33 +113,16 @@ object AuthErrorMapper {
         return when {
             lower.contains("provider is not enabled") ||
                 lower.contains("unsupported provider") ||
+                msg.contains("Google 登录尚未在云端启用") ||
                 msg.contains("服务端尚未启用 Google 登录") ->
                 GOOGLE_PROVIDER_DISABLED_MESSAGE
 
-            lower.contains("invalid login credentials") ||
-                lower.contains("invalid_credentials") ->
-                "邮箱或密码不正确，请检查后重试"
-
-            lower.contains("email not confirmed") ->
-                "该邮箱尚未完成验证，请前往邮箱点击验证链接后再登录"
-
-            lower.contains("user already registered") ||
-                lower.contains("already been registered") ||
-                lower.contains("email_exists") ->
-                "该邮箱已注册，请直接切换到邮箱登录"
-
-            lower.contains("password should be at least") ||
-                lower.contains("weak_password") ||
-                lower.contains("password is too short") ->
-                "密码长度需至少 $MIN_PASSWORD_LENGTH 位，请重新设置"
-
-            lower.contains("unable to validate email") ||
-                lower.contains("invalid email") ||
-                lower.contains("email_address_invalid") ->
-                "邮箱格式不正确，请检查后重试"
+            lower.contains("access_denied") ||
+                lower.contains("cancelled") ||
+                lower.contains("canceled") ->
+                "已取消 Google 登录"
 
             lower.contains("rate limit") ||
-                lower.contains("over_email_send_rate_limit") ||
                 lower.contains("too many requests") ||
                 lower.contains("429") ->
                 "操作过于频繁，请稍后再试"
@@ -171,13 +138,10 @@ object AuthErrorMapper {
                 lower.contains("no address associated") ->
                 OFFLINE_MESSAGE
 
-            msg.startsWith("请输入") ||
-                msg.startsWith("邮箱格式") ||
-                msg.startsWith("密码长度") ||
-                msg.startsWith("未配置") ->
+            msg.startsWith("未配置") ->
                 msg
 
-            else -> "登录未能完成，请检查账号信息或网络后重试"
+            else -> "Google 登录未能完成，请检查网络后重试"
         }
     }
 }
@@ -297,73 +261,6 @@ class AuthSyncManager(
                 fallbackDisplayName = fallbackDisplayName ?: extractDisplayName(user.userMetadata)
             )
             user.id
-        }
-    }
-
-    suspend fun signInWithEmail(
-        email: String,
-        password: String
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val validationError = AuthErrorMapper.validateEmailAndPassword(email, password)
-        if (validationError != null) {
-            return@withContext Result.failure(IllegalArgumentException(validationError))
-        }
-        val client = clientOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("未配置 Supabase 云服务地址"))
-
-        val trimmedEmail = email.trim()
-        runCatching {
-            client.auth.signInWith(Email) {
-                this.email = trimmedEmail
-                this.password = password
-            }
-            val user = client.auth.currentUserOrNull()
-                ?: throw IllegalStateException("邮箱登录成功但未能读取用户信息")
-
-            completeSignedInSession(
-                userId = user.id,
-                email = user.email ?: trimmedEmail,
-                fallbackDisplayName = extractDisplayName(user.userMetadata)
-            )
-            user.id
-        }
-    }
-
-    suspend fun signUpWithEmail(
-        email: String,
-        password: String
-    ): Result<EmailSignUpOutcome> = withContext(Dispatchers.IO) {
-        val validationError = AuthErrorMapper.validateEmailAndPassword(email, password)
-        if (validationError != null) {
-            return@withContext Result.failure(IllegalArgumentException(validationError))
-        }
-        val client = clientOrNull()
-            ?: return@withContext Result.failure(IllegalStateException("未配置 Supabase 云服务地址"))
-
-        val trimmedEmail = email.trim()
-        runCatching {
-            val createdUser = client.auth.signUpWith(Email) {
-                this.email = trimmedEmail
-                this.password = password
-            }
-            val session = client.auth.currentSessionOrNull()
-            val activeUser = client.auth.currentUserOrNull()
-
-            if (session != null && activeUser != null) {
-                completeSignedInSession(
-                    userId = activeUser.id,
-                    email = activeUser.email ?: trimmedEmail,
-                    fallbackDisplayName = extractDisplayName(activeUser.userMetadata)
-                )
-                EmailSignUpOutcome.SignedIn(activeUser.id)
-            } else {
-                // Supabase returns an obfuscated UserInfo with an empty identities list when
-                // email confirmation is on and the email is already registered.
-                if (createdUser != null && createdUser.identities?.isEmpty() == true) {
-                    throw IllegalStateException("User already registered")
-                }
-                EmailSignUpOutcome.ConfirmationRequired(trimmedEmail)
-            }
         }
     }
 

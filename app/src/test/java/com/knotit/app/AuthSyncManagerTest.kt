@@ -15,17 +15,10 @@ import java.net.UnknownHostException
 class AuthSyncManagerTest {
 
     @Test
-    fun validateEmailAndPassword_checksBlankFormatAndPasswordLength() {
-        assertEquals("请输入邮箱地址", AuthErrorMapper.validateEmailAndPassword("   ", "123456"))
-        assertEquals("邮箱格式不正确，请检查后重试", AuthErrorMapper.validateEmailAndPassword("not-an-email", "123456"))
-        assertEquals("邮箱格式不正确，请检查后重试", AuthErrorMapper.validateEmailAndPassword("a@b", "123456"))
-        assertEquals("密码长度需至少 6 位", AuthErrorMapper.validateEmailAndPassword("user@example.com", "12345"))
-        assertNull(AuthErrorMapper.validateEmailAndPassword(" user@example.com ", "123456"))
-    }
-
-    @Test
-    fun mapError_googleProviderDisabled_returnsFriendlyChineseHint() {
-        val expected = "服务端尚未启用 Google 登录（请在 Supabase 控制台开启 Google Provider），您可先使用下方邮箱登录开启云同步"
+    fun mapError_googleProviderDisabled_returnsFriendlyChineseHintWithoutEmailReference() {
+        val expected = "Google 登录尚未在云端启用，请稍后再试"
+        assertEquals(expected, AuthErrorMapper.GOOGLE_PROVIDER_DISABLED_MESSAGE)
+        assertFalse(expected.contains("邮箱"))
         assertEquals(expected, AuthErrorMapper.mapError(GoogleProviderDisabledException()))
         assertEquals(
             expected,
@@ -38,26 +31,26 @@ class AuthSyncManagerTest {
     }
 
     @Test
-    fun mapError_emailAuthErrors_mappedToClearChineseMessages() {
+    fun mapError_googleOAuthErrors_mappedToClearChineseMessages() {
         assertEquals(
-            "邮箱或密码不正确，请检查后重试",
-            AuthErrorMapper.mapErrorMessage("Invalid login credentials")
-        )
-        assertEquals(
-            "该邮箱尚未完成验证，请前往邮箱点击验证链接后再登录",
-            AuthErrorMapper.mapErrorMessage("Email not confirmed")
-        )
-        assertEquals(
-            "该邮箱已注册，请直接切换到邮箱登录",
-            AuthErrorMapper.mapErrorMessage("User already registered")
-        )
-        assertEquals(
-            "密码长度需至少 6 位，请重新设置",
-            AuthErrorMapper.mapErrorMessage("Password should be at least 6 characters")
+            "已取消 Google 登录",
+            AuthErrorMapper.mapErrorMessage("access_denied: user canceled login")
         )
         assertEquals(
             "操作过于频繁，请稍后再试",
-            AuthErrorMapper.mapErrorMessage("over_email_send_rate_limit")
+            AuthErrorMapper.mapErrorMessage("429 Too Many Requests")
+        )
+        assertEquals(
+            "服务端暂未开放新账号注册，请稍后再试",
+            AuthErrorMapper.mapErrorMessage("Signups not allowed for this instance")
+        )
+        assertEquals(
+            "未配置 Supabase 云服务地址",
+            AuthErrorMapper.mapErrorMessage("未配置 Supabase 云服务地址")
+        )
+        assertEquals(
+            "Google 登录未能完成，请检查网络后重试",
+            AuthErrorMapper.mapErrorMessage("unexpected_oauth_failure")
         )
     }
 
