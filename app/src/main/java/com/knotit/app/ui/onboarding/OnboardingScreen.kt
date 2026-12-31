@@ -1,6 +1,11 @@
 package com.knotit.app.ui.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,9 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,13 +29,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +57,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +81,9 @@ fun OnboardingScreen(
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val pagerState = rememberPagerState(pageCount = { 3 })
     var nickname by rememberSaveable {
         mutableStateOf(
@@ -75,9 +91,37 @@ fun OnboardingScreen(
         )
     }
 
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage != 2) {
+            focusManager.clearFocus()
+        }
+    }
+
     val finishOnboarding = {
+        focusManager.clearFocus()
         onComplete(nickname.trim().takeIf { it.isNotEmpty() })
     }
+
+    val topBarVerticalPadding by animateDpAsState(
+        targetValue = if (imeVisible) 4.dp else 14.dp,
+        label = "onboarding_top_bar_pad",
+    )
+    val topBarPlaceholderHeight by animateDpAsState(
+        targetValue = if (imeVisible) 8.dp else 30.dp,
+        label = "onboarding_top_spacer_h",
+    )
+    val bottomTopPadding by animateDpAsState(
+        targetValue = if (imeVisible) 8.dp else 12.dp,
+        label = "onboarding_bottom_top_pad",
+    )
+    val bottomBottomPadding by animateDpAsState(
+        targetValue = if (imeVisible) 14.dp else 28.dp,
+        label = "onboarding_bottom_bottom_pad",
+    )
+    val bottomSectionSpacing by animateDpAsState(
+        targetValue = if (imeVisible) 12.dp else 22.dp,
+        label = "onboarding_bottom_spacing",
+    )
 
     Box(
         modifier = modifier
@@ -103,7 +147,7 @@ fun OnboardingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = topBarVerticalPadding),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -118,7 +162,7 @@ fun OnboardingScreen(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 } else {
-                    Spacer(Modifier.height(30.dp))
+                    Spacer(Modifier.height(topBarPlaceholderHeight))
                 }
             }
 
@@ -135,7 +179,7 @@ fun OnboardingScreen(
                     else -> OnboardingPagePrivacyAndName(
                         nickname = nickname,
                         onNicknameChange = { nickname = it },
-                        onDone = finishOnboarding,
+                        imeVisible = imeVisible,
                     )
                 }
             }
@@ -145,9 +189,9 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 28.dp)
-                    .padding(top = 12.dp, bottom = 28.dp),
+                    .padding(top = bottomTopPadding, bottom = bottomBottomPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(22.dp),
+                verticalArrangement = Arrangement.spacedBy(bottomSectionSpacing),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,7 +256,8 @@ private fun OnboardingPagePhilosophy() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -250,7 +295,8 @@ private fun OnboardingPageFeatures() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -285,33 +331,60 @@ private fun OnboardingPageFeatures() {
 private fun OnboardingPagePrivacyAndName(
     nickname: String,
     onNicknameChange: (String) -> Unit,
-    onDone: () -> Unit,
+    imeVisible: Boolean,
 ) {
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
+    val focusManager = LocalFocusManager.current
+    val scrollState = rememberScrollState()
+
+    val titleSubtitleGap by animateDpAsState(
+        targetValue = if (imeVisible) 8.dp else 12.dp,
+        label = "onboarding_p3_title_gap",
+    )
+    val subtitleInputGap by animateDpAsState(
+        targetValue = if (imeVisible) 18.dp else 28.dp,
+        label = "onboarding_p3_input_gap",
+    )
+
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .verticalScroll(scrollState)
+            .padding(horizontal = 32.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        PrivacyIllustrationCard()
-        Spacer(Modifier.height(28.dp))
+        AnimatedVisibility(
+            visible = !imeVisible,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                PrivacyIllustrationCard()
+                Spacer(Modifier.height(28.dp))
+            }
+        }
         Text(
             text = "本地优先 · 数据自主",
             style = typography.heroGreeting.copy(fontSize = 24.sp),
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(titleSubtitleGap))
         Text(
             text = "所有记录默认安放于本机，离线亦可用。\n按需开启云端同步与桌面小组件，\n数据始终归你所有。",
             style = typography.heroNarrative.copy(lineHeight = 26.sp),
             color = colors.textSecondary,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(subtitleInputGap))
 
         // Optional serene nickname input
         Column(
@@ -331,13 +404,15 @@ private fun OnboardingPagePrivacyAndName(
                 textStyle = typography.body.copy(color = colors.textPrimary, fontSize = 15.sp),
                 cursorBrush = SolidColor(colors.sealRed),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
                 decorationBox = { inner ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(colors.surfaceCard)
                             .border(
@@ -345,7 +420,7 @@ private fun OnboardingPagePrivacyAndName(
                                 color = colors.ropeBase.copy(alpha = 0.45f),
                                 shape = RoundedCornerShape(16.dp),
                             )
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (nickname.isEmpty()) {
@@ -353,6 +428,7 @@ private fun OnboardingPagePrivacyAndName(
                                 text = "例如：旅人、阿青…（留空默认「旅人」）",
                                 style = typography.body.copy(fontSize = 14.sp),
                                 color = colors.textMuted,
+                                maxLines = 1,
                             )
                         }
                         inner()

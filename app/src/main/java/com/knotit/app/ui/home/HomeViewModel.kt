@@ -10,7 +10,6 @@ import com.knotit.app.data.local.KnotLogEntity
 import com.knotit.app.data.local.WeekStartDay
 import com.knotit.app.data.repository.KnotRepository
 import com.knotit.app.domain.CadenceCalculator
-import com.knotit.app.domain.CadenceType
 import com.knotit.app.domain.DailyRollup
 import com.knotit.app.domain.NarrativeEngine
 import com.knotit.app.domain.NarrativePrompt
@@ -43,8 +42,6 @@ data class HomeUiState(
     val today: LocalDate = LocalDate.now(),
     val totalKnots: Int = 0,
 )
-
-enum class StarterTemplate { FITNESS, SICK, LIFE, PARTNER }
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -117,38 +114,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             if (i < 0 || j !in siblings.indices) return@launch
             siblings[i] = siblings[j].also { siblings[j] = siblings[i] }
             repository.reorderEvents(siblings)
-        }
-    }
-
-    fun addTemplate(template: StarterTemplate) {
-        viewModelScope.launch {
-            val md = LocalDate.now().let { "%02d-%02d".format(it.monthValue, it.dayOfMonth) }
-            when (template) {
-                StarterTemplate.FITNESS -> {
-                    val p = repository.createEvent("健身", cadenceType = CadenceType.CONTINUOUS, thresholdDays = 2, reminderEnabled = true)
-                    listOf("胸部训练", "背部训练", "腿部训练", "有氧跑步").forEach {
-                        repository.createEvent(it, parentId = p.id)
-                    }
-                }
-                StarterTemplate.SICK -> {
-                    val p = repository.createEvent("生病", cadenceType = CadenceType.OBSERVATION)
-                    listOf("偏头痛", "过敏").forEach { repository.createEvent(it, parentId = p.id) }
-                }
-                StarterTemplate.LIFE -> {
-                    val p = repository.createEvent("生活", cadenceType = CadenceType.OBSERVATION)
-                    repository.createEvent(
-                        "换猫砂", parentId = p.id, cadenceType = CadenceType.PERIODIC,
-                        thresholdDays = 30, reminderEnabled = true,
-                    )
-                }
-                StarterTemplate.PARTNER -> {
-                    val p = repository.createEvent("伴侣", cadenceType = CadenceType.OBSERVATION)
-                    repository.createEvent(
-                        "纪念日", parentId = p.id, cadenceType = CadenceType.ANNIVERSARY,
-                        anchorDate = md, remindAdvanceDays = 3, reminderEnabled = true,
-                    )
-                }
-            }
         }
     }
 

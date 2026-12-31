@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
                                 if (!nickname.isNullOrBlank()) {
                                     container.preferencesRepository.setDisplayName(nickname)
                                 }
+                                container.knotRepository.seedInitialDemoDataIfNeeded()
                                 container.preferencesRepository.setOnboardingCompleted(true)
                             }
                         },

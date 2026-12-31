@@ -186,7 +186,6 @@ fun HomeScreen(
             if (state.loaded && state.cards.isEmpty()) {
                 item(key = "empty_state") {
                     EmptyState(
-                        onTemplate = viewModel::addTemplate,
                         onNew = { editor = EditorRequest(null, null) },
                     )
                 }
@@ -701,27 +700,18 @@ private fun EventCard(
 // Empty state
 // ---------------------------------------------------------------------------------------------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyState(onTemplate: (StarterTemplate) -> Unit, onNew: () -> Unit) {
+private fun EmptyState(onNew: () -> Unit) {
     val colors = KnotTheme.colors
     val typography = KnotTheme.typography
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("一根空绳，等你系上第一结", style = typography.sectionTitle, color = colors.textPrimary)
-        Text("挑一个模板快速开始，或自己新建", style = typography.bodySmall, color = colors.textMuted)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HomePill("健身", KnotPalette.colorFor("01", colors.isDark), 36.dp, { onTemplate(StarterTemplate.FITNESS) })
-            HomePill("生病/过敏", KnotPalette.colorFor("04", colors.isDark), 36.dp, { onTemplate(StarterTemplate.SICK) })
-            HomePill("生活/换猫砂", KnotPalette.colorFor("02", colors.isDark), 36.dp, { onTemplate(StarterTemplate.LIFE) })
-            HomePill("伴侣/纪念日", KnotPalette.colorFor("05", colors.isDark), 36.dp, { onTemplate(StarterTemplate.PARTNER) })
-        }
+        Text("时光绳已清空", style = typography.sectionTitle, color = colors.textPrimary)
+        Text("点击右上角「+」随时开启新事项", style = typography.bodySmall, color = colors.textMuted)
+        Spacer(Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .height(44.dp)

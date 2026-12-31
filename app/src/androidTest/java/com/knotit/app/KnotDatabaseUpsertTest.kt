@@ -241,4 +241,36 @@ class KnotDatabaseUpsertTest {
         assertEquals("Photo must stay intact after resolvePendingSubSelection", 1, photosAfterResolve.size)
         assertEquals(photo.id, photosAfterResolve.first().id)
     }
+
+    @Test
+    fun seedInitialDemoDataIfNeeded_isIdempotentAndNeverReseedsAfterDelete() = runTest {
+        val prefs = UserPreferencesRepository(context)
+        prefs.setInitialDemoSeeded(false)
+
+        // 1st call on empty DB seeds 4 top-level events + 2 children + 6 logs
+        assertTrue(repository.seedInitialDemoDataIfNeeded())
+        assertTrue(prefs.getPreferences().hasSeededInitialDemo)
+        assertEquals(6, repository.getAllActiveEvents().size)
+        assertEquals(6, repository.getAllActiveLogs().size)
+
+        // 2nd call is a no-op
+        assertFalse(repository.seedInitialDemoDataIfNeeded())
+        assertEquals(6, repository.getAllActiveEvents().size)
+        assertEquals(6, repository.getAllActiveLogs().size)
+
+        // User deletes all events -> subsequent calls must NEVER re-seed
+        repository.getAllActiveEvents()
+            .filter { it.parentId == null }
+            .forEach { repository.deleteEvent(it.id) }
+        assertTrue(repository.getAllActiveEvents().isEmpty())
+        assertFalse(repository.seedInitialDemoDataIfNeeded())
+        assertTrue(repository.getAllActiveEvents().isEmpty())
+
+        // Existing user data + flag false -> must not add demo items and must set flag true
+        prefs.setInitialDemoSeeded(false)
+        repository.createEvent(name = "自定义事项", colorKey = "07")
+        assertFalse(repository.seedInitialDemoDataIfNeeded())
+        assertTrue(prefs.getPreferences().hasSeededInitialDemo)
+        assertEquals(listOf("自定义事项"), repository.getAllActiveEvents().map { it.name })
+    }
 }
