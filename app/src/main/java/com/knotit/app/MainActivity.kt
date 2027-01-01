@@ -51,11 +51,13 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.knotit.app.core.theme.KnotTheme
 import com.knotit.app.data.AppContainer
 import com.knotit.app.data.local.ThemeMode
 import com.knotit.app.data.local.UserPreferences
+import com.knotit.app.data.remote.SyncResult
 import com.knotit.app.ui.calendar.CalendarMode
 import com.knotit.app.ui.calendar.CalendarScreen
 import com.knotit.app.ui.calendar.CalendarViewModel
@@ -125,6 +127,26 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     MainRoot(container = container, deepLink = deepLink)
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val container = AppContainer.getInstance(this)
+        lifecycleScope.launch {
+            runCatching {
+                val prefs = container.preferencesRepository.getPreferences()
+                if (!prefs.isSignedIn || !prefs.autoSyncEnabled) return@runCatching
+                val elapsed = System.currentTimeMillis() - prefs.lastSyncTimestamp
+                if (elapsed >= 30_000L || container.authSyncManager.hasPendingChanges()) {
+                    val result = container.authSyncManager.syncNow()
+                    if (result is SyncResult.Success &&
+                        (result.pulledEvents + result.pulledLogs + result.pulledPhotos > 0)
+                    ) {
+                        WidgetUpdater.updateAllWidgets(applicationContext)
+                    }
                 }
             }
         }

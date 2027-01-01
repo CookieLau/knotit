@@ -13,6 +13,7 @@ import com.knotit.app.data.remote.AuthEvent
 import com.knotit.app.data.remote.SyncResult
 import com.knotit.app.widget.WidgetUpdater
 import com.knotit.app.worker.ReminderWorker
+import com.knotit.app.worker.SyncWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +76,18 @@ class ProfileViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPhotoSync(enabled: Boolean) = viewModelScope.launch { prefsRepo.setPhotoCloudSyncEnabled(enabled) }
+
+    fun setAutoSync(enabled: Boolean) = viewModelScope.launch {
+        prefsRepo.setAutoSyncEnabled(enabled)
+        if (enabled) {
+            SyncWorker.enqueuePeriodic(getApplication())
+            if (prefsRepo.getPreferences().isSignedIn) {
+                syncNow()
+            }
+        } else {
+            SyncWorker.cancelPeriodic(getApplication())
+        }
+    }
 
     fun signInWithIdToken(idToken: String, nonce: String?, fallbackName: String?) = viewModelScope.launch {
         busy.value = true

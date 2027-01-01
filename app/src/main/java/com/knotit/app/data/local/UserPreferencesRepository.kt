@@ -34,6 +34,7 @@ data class UserPreferences(
     val dailyReminderHour: Int = 20,
     val dailyReminderMinute: Int = 30,
     val photoCloudSyncEnabled: Boolean = true,
+    val autoSyncEnabled: Boolean = true,
     val lastSyncTimestamp: Long = 0L,
     val signedInUserId: String? = null,
     val signedInEmail: String? = null,
@@ -60,6 +61,7 @@ class UserPreferencesRepository(context: Context) {
         val DAILY_REMINDER_HOUR = intPreferencesKey("daily_reminder_hour")
         val DAILY_REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")
         val PHOTO_CLOUD_SYNC_ENABLED = booleanPreferencesKey("photo_cloud_sync_enabled")
+        val AUTO_SYNC_ENABLED = booleanPreferencesKey("auto_sync_enabled")
         val LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
         val SIGNED_IN_USER_ID = stringPreferencesKey("signed_in_user_id")
         val SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
@@ -82,6 +84,7 @@ class UserPreferencesRepository(context: Context) {
             dailyReminderHour = prefs[Keys.DAILY_REMINDER_HOUR] ?: 20,
             dailyReminderMinute = prefs[Keys.DAILY_REMINDER_MINUTE] ?: 30,
             photoCloudSyncEnabled = prefs[Keys.PHOTO_CLOUD_SYNC_ENABLED] ?: true,
+            autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
             lastSyncTimestamp = prefs[Keys.LAST_SYNC_TIMESTAMP] ?: 0L,
             signedInUserId = prefs[Keys.SIGNED_IN_USER_ID],
             signedInEmail = prefs[Keys.SIGNED_IN_EMAIL],
@@ -125,6 +128,10 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setPhotoCloudSyncEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.PHOTO_CLOUD_SYNC_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoSyncEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_SYNC_ENABLED] = enabled }
     }
 
     suspend fun setLastSyncTimestamp(timestampMs: Long) {

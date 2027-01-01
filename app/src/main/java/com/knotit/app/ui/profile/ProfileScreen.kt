@@ -229,6 +229,8 @@ fun ProfileScreen(
                     style = type.caption, color = colors.textSecondary,
                 )
                 HairlineDivider()
+                SwitchRow("自动云同步", prefs.autoSyncEnabled) { viewModel.setAutoSync(it) }
+                HairlineDivider()
                 SwitchRow("同步图文记录中的压缩照片", prefs.photoCloudSyncEnabled) { viewModel.setPhotoSync(it) }
                 if (prefs.isSignedIn) {
                     HairlineDivider()

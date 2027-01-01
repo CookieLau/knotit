@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.knotit.app.data.AppContainer
+import com.knotit.app.worker.SyncWorker
 import java.util.concurrent.TimeUnit
 
 /**
@@ -44,6 +45,7 @@ class WidgetQuickTieAction : ActionCallback {
         }
 
         WidgetUpdater.updateAllWidgets(app)
+        scheduleAutoSyncAfterWidgetChange(app)
     }
 
     companion object {
@@ -77,10 +79,21 @@ class WidgetUndoTieAction : ActionCallback {
         }
 
         WidgetUpdater.updateAllWidgets(app)
+        scheduleAutoSyncAfterWidgetChange(app)
     }
 
     companion object {
         val LogIdKey = ActionParameters.Key<String>("log_id")
+    }
+}
+
+private suspend fun scheduleAutoSyncAfterWidgetChange(app: Context) {
+    runCatching {
+        val prefs = AppContainer.getInstance(app).preferencesRepository.getPreferences()
+        if (prefs.isSignedIn && prefs.autoSyncEnabled) {
+            // Wait slightly past the 10-second widget undo window before flushing to cloud.
+            SyncWorker.enqueueOneTime(app, delaySeconds = 12L)
+        }
     }
 }
 

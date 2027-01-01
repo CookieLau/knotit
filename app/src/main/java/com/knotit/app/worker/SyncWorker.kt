@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.knotit.app.data.AppContainer
 import com.knotit.app.data.remote.SyncResult
+import com.knotit.app.widget.WidgetUpdater
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(
@@ -21,8 +22,17 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         val container = AppContainer.getInstance(applicationContext)
-        return when (container.authSyncManager.syncNow()) {
-            is SyncResult.Success,
+        val prefs = container.preferencesRepository.getPreferences()
+        if (!prefs.isSignedIn || !prefs.autoSyncEnabled) {
+            return Result.success()
+        }
+        return when (val res = container.authSyncManager.syncNow()) {
+            is SyncResult.Success -> {
+                if (res.pulledEvents + res.pulledLogs + res.pulledPhotos > 0) {
+                    runCatching { WidgetUpdater.updateAllWidgets(applicationContext) }
+                }
+                Result.success()
+            }
             is SyncResult.Skipped,
             is SyncResult.OfflineOrPaused -> Result.success()
         }
@@ -48,19 +58,25 @@ class SyncWorker(
             )
         }
 
-        fun enqueueOneTime(context: Context) {
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(PERIODIC_WORK_NAME)
+        }
+
+        fun enqueueOneTime(context: Context, delaySeconds: Long = 0L) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
-            val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            val builder = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(constraints)
-                .build()
+            if (delaySeconds > 0L) {
+                builder.setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            }
 
             WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                 ONE_TIME_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
-                request
+                if (delaySeconds > 0L) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                builder.build()
             )
         }
     }

@@ -170,6 +170,12 @@ class AuthSyncManager(
 
     val isCloudConfigured: Boolean get() = SupabaseClientProvider.isConfigured
 
+    suspend fun hasPendingChanges(): Boolean = withContext(Dispatchers.IO) {
+        database.eventDao().getBySyncStatus(SyncStatus.PENDING).isNotEmpty() ||
+            database.knotLogDao().getBySyncStatus(SyncStatus.PENDING).isNotEmpty() ||
+            database.knotPhotoDao().getBySyncStatus(SyncStatus.PENDING).isNotEmpty()
+    }
+
     /**
      * Handles `knotit://auth` OAuth PKCE deep-link callbacks forwarded from `MainActivity.onCreate`
      * and `MainActivity.onNewIntent`. Safely ignores unrelated intents.
