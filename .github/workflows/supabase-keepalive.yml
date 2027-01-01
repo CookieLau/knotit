@@ -10,13 +10,22 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Send HEAD health check to Supabase
+      - name: Ping Supabase to keep project active
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://pzjnfyimeexvveehqxgs.supabase.co' }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL || 'https://pzjnfyimeexvveehqxgs.supabase.co' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
         run: |
           if [ -n "$SUPABASE_ANON_KEY" ]; then
-            curl -fsSI -H "apikey: ${SUPABASE_ANON_KEY}" "${SUPABASE_URL}/rest/v1/"
+            echo "Running PostgREST DB keep-alive query (RLS returns empty set)..."
+            curl -fsS -o /dev/null -w "PostgREST HTTP %{http_code}\n" \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+              "${SUPABASE_URL%/}/rest/v1/events?select=id&limit=1"
+            curl -fsS -o /dev/null -w "Auth Health HTTP %{http_code}\n" \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              "${SUPABASE_URL%/}/auth/v1/health"
           else
-            curl -fsSI "${SUPABASE_URL}/auth/v1/health"
+            echo "::warning::SUPABASE_ANON_KEY secret is not configured; falling back to public Auth JWKS ping. Configure SUPABASE_ANON_KEY in repository Secrets to keep Postgres directly active."
+            curl -fsS -o /dev/null -w "Auth JWKS HTTP %{http_code}\n" \
+              "${SUPABASE_URL%/}/auth/v1/.well-known/jwks.json"
           fi
